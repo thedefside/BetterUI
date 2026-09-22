@@ -21,7 +21,7 @@ namespace BetterUI
           MODNAME = "BetterUI",
           AUTHOR = "MK",
           GUID = AUTHOR + "_" + MODNAME,
-          VERSION = "2.5.12";
+          VERSION = "2.5.13";
 
         internal static ManualLogSource log;
         internal readonly Harmony harmony;

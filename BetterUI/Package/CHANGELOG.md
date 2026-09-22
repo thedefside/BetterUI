@@ -1,5 +1,7 @@
 # Changelog
 
+#### 2.5.13
+- Remove the patch that has issues and wasn't even doing anything anyways.
 #### 2.5.12
 - Update README because Thunderstore still doesn't let me do this live.
 #### 2.5.11
