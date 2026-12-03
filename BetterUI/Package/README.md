@@ -73,8 +73,8 @@ For questions or comments, find me in the Hexium, Odin Plus Team Discord or in m
 #### Custom Enemy HUD
  - Show Enemy level, stars, or both
  - Show enemy current/max health
+ - Use the game's health bar colors for friendly and tamed creatures (the old `makeTamedHPGreen` setting is no longer used)
  - Show alerted status by changing the name color
- - Show tamed creatures health bar as green
  - Show other players current/max health
  - Customize text size
  - Show your own character's health bar above your head
@@ -152,3 +152,5 @@ __How do I edit the player HUD?__
   - phtnk
   - FelixReuthlinger
   - JuniorAndria
+  - thedefside
+  - Azumatt

@@ -101,13 +101,6 @@ namespace BetterUI.GameClasses
 
                     _hpTextCache.Add(hudData, hpText);
                 }
-                
-                if (c.IsTamed() && Main.makeTamedHPGreen.Value)
-                {
-                    hudData.m_healthFast.SetColor(Color.green);
-                    hudData.m_healthSlow.SetColor(Color.green);
-                }
-
                 // Resize and position everything
                 if (Main.useCustomAlertedStatus.Value)
                 {
@@ -116,6 +109,10 @@ namespace BetterUI.GameClasses
                 }
                 hudData.m_healthFast.m_bar.sizeDelta = new Vector2(hudData.m_healthFast.m_width, hpRoot.sizeDelta.y);
                 hudData.m_healthSlow.m_bar.sizeDelta = new Vector2(hudData.m_healthSlow.m_width, hpRoot.sizeDelta.y);
+                if (hudData.m_healthFastFriendly)
+                {
+                    hudData.m_healthFastFriendly.m_bar.sizeDelta = new Vector2(hudData.m_healthFastFriendly.m_bar.sizeDelta.x, hpRoot.sizeDelta.y);
+                }
 
                 if (Main.enemyLevelStyle.Value == Main.EnemyLevelStyle.PrefixLevelNumber)
                 {

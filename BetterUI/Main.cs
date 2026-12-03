@@ -83,7 +83,6 @@ namespace BetterUI
         public static ConfigEntry<bool> showPlayerHPText;
         public static ConfigEntry<bool> showLocalPlayerEnemyHud;
         public static ConfigEntry<int> bossHPTextSize;
-        public static ConfigEntry<bool> makeTamedHPGreen;
         public static ConfigEntry<float> maxShowDistance;
         public static ConfigEntry<bool> useCustomAlertedStatus;
 
@@ -259,8 +258,6 @@ namespace BetterUI
             playerHPTextSize = Config.Bind(sectionName, nameof(playerHPTextSize), 10, "The size of the font to display on other player's health bar in multiplayer.");
 
             bossHPTextSize = Config.Bind(sectionName, nameof(bossHPTextSize), 14, "The size of the font to display on the boss's health bar.");
-
-            makeTamedHPGreen = Config.Bind(sectionName, nameof(makeTamedHPGreen), true, "Make the health bar for tamed creatures green instead of red.");
 
             maxShowDistance = Config.Bind(sectionName, nameof(maxShowDistance), 1f, "How far you will see enemy HP Bar. This is a multiplier, 1 is game default, 2 is twice as far (valid range: 0 to 3).");
 
