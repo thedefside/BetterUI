@@ -48,6 +48,11 @@ namespace BetterUI.GameClasses
                 CustomBars.EitrBar.Create();
             }
 
+            if (Main.customAdrenalineBar.Value != Main.CustomBarState.off)
+            {
+                CustomBars.AdrenalineBar.Create();
+            }
+
             if (Main.customFoodBar.Value != Main.CustomBarState.off)
             {
                 CustomBars.FoodBar.Create();
@@ -100,7 +105,7 @@ namespace BetterUI.GameClasses
                 Player.m_localPlayer.Message(MessageHud.MessageType.Center, $"Now editing: {(Groups)activeLayer}");
             }
 
-            float gameScale = GameObject.Find("LoadingGUI").GetComponent<CanvasScaler>().scaleFactor;
+            float gameScale = GuiScaler.m_largeGuiScale;
 
             Vector3 mousePos = Input.mousePosition; // Select element / move element
             float scrollPos = Input.GetAxis("Mouse ScrollWheel"); // Change scale
@@ -132,7 +137,7 @@ namespace BetterUI.GameClasses
                 }
             }
 
-            var mousePositionChange = (mousePos - lastMousePos) / gameScale;
+            Vector3 mousePositionChange = (mousePos - lastMousePos) / gameScale;
 
             if (Helpers.CheckHeldKey(Main.modKeyPrimary.Value) && rectList.Count > 0)
             {
@@ -140,7 +145,7 @@ namespace BetterUI.GameClasses
                 {
                     if (Helpers.CheckHeldKey(Main.modKeySecondary.Value))
                     {
-                        var scaledMousePositionChange = mousePositionChange / (new Vector2(Screen.currentResolution.width, Screen.currentResolution.height) / 10);
+                        Vector2 scaledMousePositionChange = mousePositionChange / (new Vector2(Screen.currentResolution.width, Screen.currentResolution.height) / 10);
 
                         CustomHud.UpdateScaleAndDimensions(currentlyDragging, scaledMousePositionChange, scrollPos);
                     }
@@ -167,6 +172,10 @@ namespace BetterUI.GameClasses
                                 entry = Main.customEitrBar;
                                 break;
 
+                            case CustomBars.AdrenalineBar.objectName:
+                                entry = Main.customAdrenalineBar;
+                                break;
+
                             default:
                                 break;
                         }
@@ -187,7 +196,7 @@ namespace BetterUI.GameClasses
                 }
                 else
                 {
-                    foreach (var item in rectList)
+                    foreach (KeyValuePair<string, RectTransform> item in rectList)
                     {
                         if (RectTransformUtility.RectangleContainsScreenPoint(item.Value, mousePos))
                         {
@@ -228,6 +237,14 @@ namespace BetterUI.GameClasses
         {
             // the class will decide if it should do something, ignore config values here
             CustomBars.EitrBar.Update(player.GetMaxEitr(), player.GetEitr());
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(Hud), "UpdateAdrenaline")]
+        private static void UpdateAdrenaline(Player player)
+        {
+            // the class will decide if it should do something, ignore config values here
+            CustomBars.AdrenalineBar.Update(player.GetMaxAdrenaline(), player.GetAdrenaline());
         }
 
         [HarmonyPostfix]
