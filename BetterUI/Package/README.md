@@ -57,6 +57,7 @@ For questions or comments, find me in the Hexium, Odin Plus Team Discord or in m
  - Show item durability colors (green/yellow/orange/red) instead of white
  - Show item level in stars instead of numbers
  - Custom tooltips with more info
+ - Preview stat changes when upgrading items, including at the Forge of Potential
  - Adjustable Icon scale
  - Show all character stats when hovering the Shield icon
 

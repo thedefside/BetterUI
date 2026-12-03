@@ -326,6 +326,7 @@ static class BetterTooltip
     private static StringBuilder _sb;
     private static ItemDrop.ItemData _item;
     private static bool _crafting;
+    private static bool _upgrader;
     private static int _quality;
 
     private static void Crafted()
@@ -503,7 +504,7 @@ static class BetterTooltip
                 // Just creating item. Show base values.
                 _sb.AppendFormat("\n$item_durability: <color=#ffa500ff>{0}</color>", maxDurability);
             }
-            else if (qualityLevel > _item.m_shared.m_maxQuality)
+            else if (qualityLevel > _item.m_shared.m_maxQuality && !_upgrader)
             {
                 // No room to upgrade, game still shows upgraded values, so lets show the durability 1 lvl lower.
                 float oldDurability = _item.GetMaxDurability(qualityLevel - 1);
@@ -834,6 +835,8 @@ static class BetterTooltip
         _item = item;
         _quality = qualityLevel;
         _crafting = crafting;
+        CraftingStation station = crafting && localPlayer ? localPlayer.GetCurrentCraftingStation() : null;
+        _upgrader = station && station.m_upgrader;
 
         Description();
 
@@ -850,11 +853,11 @@ static class BetterTooltip
          *    - Calculate differences.
          */
 
-        // Item has potential on upgrading, as is not max quality
-        if (crafting && _item.m_shared.m_maxQuality > 1)
+        // Upgrader stations can exceed the item's normal maximum quality.
+        if (crafting && (_item.m_shared.m_maxQuality > 1 || _upgrader))
         {
             if (qualityLevel <= 1) BasicTooltip(localPlayer);
-            else if (qualityLevel > _item.m_shared.m_maxQuality) CraftingTooltip(localPlayer, true); // Item is maxed.
+            else if (qualityLevel > _item.m_shared.m_maxQuality && !_upgrader) CraftingTooltip(localPlayer, true); // Item is maxed.
             else CraftingTooltip(localPlayer);
         }
         else
