@@ -1,11 +1,19 @@
 ﻿using BetterUI.Patches;
 using HarmonyLib;
+using System.Collections.Generic;
 
 namespace BetterUI.GameClasses
 {
     [HarmonyPatch]
     public static class BetterInventoryGrid
     {
+        [HarmonyTranspiler]
+        [HarmonyPatch(typeof(InventoryGrid), nameof(InventoryGrid.UpdateGui))]
+        private static IEnumerable<CodeInstruction> ResetColorTranspiler(IEnumerable<CodeInstruction> instructions)
+        {
+            return DurabilityBar.ResetColorTranspiler(Stars.QualityTextTranspiler(instructions));
+        }
+
         [HarmonyPostfix]
         [HarmonyPatch(typeof(InventoryGrid), nameof(InventoryGrid.UpdateGui))]
         private static void PatchInventory(ref InventoryGrid __instance, ref Player player, ItemDrop.ItemData dragItem)
@@ -26,15 +34,10 @@ namespace BetterUI.GameClasses
 
                 if (element == null)
                 {
-                    return;
+                    continue;
                 }
 
-                // would be better if this could be done reliably in an Awake/ Start, but I'm not in the mood to look for one
-                if (element.m_icon.gameObject.GetComponent<ItemIconUpdater>() == null)
-                {
-                    ItemIconUpdater origScaleComp = element.m_icon.gameObject.AddComponent<ItemIconUpdater>();
-                    origScaleComp.Setup(element.m_icon);
-                }
+                ItemIconUpdater.Ensure(element.m_icon);
 
                 ElementHelper.UpdateElement(element.m_durability, element.m_icon, itemData);
 

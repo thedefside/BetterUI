@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -55,6 +56,37 @@ internal class CustomBars
             barText.transform.localEulerAngles = new Vector3(0, 0, -configRotation);
         }
 
+        // These labels are owned by BetterUI, so the last shown values identify their current text.
+        private static readonly ConditionalWeakTable<TMP_Text, StrongBox<long>> shownValues = new();
+
+        /// <summary>Returns false when the label already shows the value encoded by <paramref name="key"/>.</summary>
+        public static bool TryUpdateShownValue(TMP_Text label, long key)
+        {
+            if (shownValues.TryGetValue(label, out StrongBox<long> shown))
+            {
+                if (shown.Value == key)
+                {
+                    return false;
+                }
+
+                shown.Value = key;
+            }
+            else
+            {
+                shownValues.Add(label, new StrongBox<long>(key));
+            }
+
+            return true;
+        }
+
+        public static void SetValueText(TMP_Text label, int current, int max)
+        {
+            if (TryUpdateShownValue(label, ((long)current << 32) | (uint)max))
+            {
+                label.text = $"{current}/{max}";
+            }
+        }
+
         public static void HealthStyleUpdate(float max, float current, ref GuiBar slowBar, ref GuiBar fastBar, ref TMP_Text barText)
         {
             fastBar.SetMaxValue(max);
@@ -63,7 +95,7 @@ internal class CustomBars
             slowBar.SetValue(current);
 
             barText.fontSize = Main.customBarTextSize.Value;
-            barText.text = $"{Mathf.CeilToInt(current)}/{Mathf.CeilToInt(max)}";
+            SetValueText(barText, Mathf.CeilToInt(current), Mathf.CeilToInt(max));
         }
 
         public static void StaminaStyleUpdate(float max, float current, ref GuiBar slowBar, ref GuiBar fastBar, ref TMP_Text barText)
@@ -74,7 +106,7 @@ internal class CustomBars
             slowBar.SetValue(fill);
 
             barText.fontSize = Main.customBarTextSize.Value;
-            barText.text = $"{Mathf.CeilToInt(current)}/{Mathf.CeilToInt(max)}";
+            SetValueText(barText, Mathf.CeilToInt(current), Mathf.CeilToInt(max));
         }
 
         public static CustomBarState IncrementRotation(CustomBarState state)
@@ -525,12 +557,20 @@ internal class CustomBars
 
                             if (food.m_time >= 60f)
                             {
-                                foodTime.text = Mathf.CeilToInt(food.m_time / 60f) + "m";
+                                int minutes = Mathf.CeilToInt(food.m_time / 60f);
+                                if (BarHelper.TryUpdateShownValue(foodTime, ((long)minutes << 1) | 1))
+                                {
+                                    foodTime.text = minutes + "m";
+                                }
                                 foodTime.color = Color.white;
                             }
                             else
                             {
-                                foodTime.text = Mathf.FloorToInt(food.m_time) + "s";
+                                int seconds = Mathf.FloorToInt(food.m_time);
+                                if (BarHelper.TryUpdateShownValue(foodTime, (long)seconds << 1))
+                                {
+                                    foodTime.text = seconds + "s";
+                                }
                                 foodTime.color = new Color(1f, 1f, 1f, 0.4f + Mathf.Sin(Time.time * 10f) * 0.6f);
                             }
                         }

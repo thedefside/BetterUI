@@ -106,6 +106,10 @@ namespace BetterUI
 
         public void Awake()
         {
+            // Binding and migrating ~60 entries would otherwise rewrite the config file after each one.
+            bool saveOnConfigSet = Config.SaveOnConfigSet;
+            Config.SaveOnConfigSet = false;
+
             string sectionName;
 
             // Don't be tempted to rename the sections. That resets all its config values for every user
@@ -282,6 +286,9 @@ namespace BetterUI
             {
                 PrintOrphanedEntries();
             }
+
+            Config.SaveOnConfigSet = saveOnConfigSet;
+            Config.Save();
 
             this.Logger.LogInfo("BetterUI (Forever Maintained Version) loaded");
         }
