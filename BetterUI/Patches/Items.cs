@@ -1,6 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
 using HarmonyLib;
@@ -52,13 +55,43 @@ static class DurabilityBar
         protanopia
     };
 
+    private static readonly MethodInfo resetColorMethod = AccessTools.Method(typeof(GuiBar), nameof(GuiBar.ResetColor));
+    private static readonly MethodInfo resetColorUnlessRecoloredMethod = AccessTools.Method(typeof(DurabilityBar), nameof(ResetColorUnlessRecolored));
+
+    /// <summary>
+    /// Replaces vanilla's per-frame GuiBar.ResetColor call with <see cref="ResetColorUnlessRecolored"/>.
+    /// BetterUI recolors the same bar right afterwards, so resetting first changed the Image color twice
+    /// and rebuilt the hotbar and inventory canvases every frame.
+    /// </summary>
+    public static IEnumerable<CodeInstruction> ResetColorTranspiler(IEnumerable<CodeInstruction> instructions)
+    {
+        foreach (CodeInstruction instruction in instructions)
+        {
+            if (instruction.Calls(resetColorMethod))
+            {
+                yield return new CodeInstruction(OpCodes.Call, resetColorUnlessRecoloredMethod).MoveLabelsFrom(instruction).MoveBlocksFrom(instruction);
+            }
+            else
+            {
+                yield return instruction;
+            }
+        }
+    }
+
+    public static void ResetColorUnlessRecolored(GuiBar durabilityBar)
+    {
+        // Vanilla only resets bars of items with durability left, which UpdateColor always recolors.
+        if (Main.durabilityBarColorPalette.Value == Main.DurabilityBarStyle.Disabled)
+        {
+            durabilityBar.ResetColor();
+        }
+    }
+
     private static readonly Color[] activeColor = colorArray[(int)Main.durabilityBarColorPalette.Value] as Color[];
 
     public static void UpdateColor(GuiBar durabilityBar, float durability)
     {
         durabilityBar.SetValue(durability);
-        // Might be to update items colorbar? This is from original code.
-        durabilityBar.ResetColor();
         // Between 1f - 0f
         switch (durability)
         {
@@ -86,32 +119,123 @@ static class Stars
 {
     private static Color starColor = new(1.0f, 0.85882f, 0.23137f, 1.0f);
 
+    private static readonly Dictionary<int, string> starTexts = new();
+    private static readonly ConditionalWeakTable<TMP_Text, StrongBox<int>> drawnQuality = new();
+    private static readonly MethodInfo setTextMethod = AccessTools.PropertySetter(typeof(TMP_Text), nameof(TMP_Text.text));
+    private static readonly FieldInfo qualityField = AccessTools.Field(typeof(InventoryElement), nameof(InventoryElement.m_quality));
+    private static readonly MethodInfo setQualityTextMethod = AccessTools.Method(typeof(Stars), nameof(SetQualityText));
+
+    /// <summary>
+    /// Routes vanilla's per-frame "element.m_quality.text = quality" assignment through <see cref="SetQualityText"/>.
+    /// With stars enabled, vanilla's number and BetterUI's stars alternated every frame, rebuilding each label twice.
+    /// </summary>
+    public static IEnumerable<CodeInstruction> QualityTextTranspiler(IEnumerable<CodeInstruction> instructions)
+    {
+        List<CodeInstruction> codes = new List<CodeInstruction>(instructions);
+        bool patched = false;
+
+        for (int i = 0; i < codes.Count; i++)
+        {
+            if (!codes[i].Calls(setTextMethod))
+            {
+                continue;
+            }
+
+            for (int j = i - 1; j >= 0 && j >= i - 6; j--)
+            {
+                if (codes[j].LoadsField(qualityField))
+                {
+                    codes[i] = new CodeInstruction(OpCodes.Call, setQualityTextMethod).MoveLabelsFrom(codes[i]).MoveBlocksFrom(codes[i]);
+                    patched = true;
+                    break;
+                }
+            }
+        }
+
+        if (!patched)
+        {
+            Main.log.LogWarning("InventoryGrid.UpdateGui quality text assignment not found; item stars will be redrawn every frame.");
+        }
+
+        return codes;
+    }
+
+    public static void SetQualityText(TMP_Text label, string text)
+    {
+        // Draw() writes the stars for every item that has quality, right after vanilla.
+        if (!Main.showItemStars.Value)
+        {
+            label.text = text;
+        }
+    }
+
     public static void Draw(InventoryElement element, int quality_lvl)
     {
+        TMP_Text label = element.m_quality;
+        string text = GetStarText(quality_lvl);
+
+        if (drawnQuality.TryGetValue(label, out StrongBox<int> drawn)
+            && drawn.Value == quality_lvl
+            && ReferenceEquals(label.text, text))
+        {
+            return;
+        }
+
+        label.textWrappingMode = TextWrappingModes.PreserveWhitespaceNoWrap;
+        if (quality_lvl >= 5) // Fix for modded items...
+        {
+            label.alignment = TextAlignmentOptions.MidlineRight;
+            label.rectTransform.sizeDelta = new Vector2(60f, 20f);
+        }
+        else
+        {
+            label.rectTransform.sizeDelta = new Vector2(quality_lvl * 10f, 20f);
+        }
+
+        if (label.TryGetComponent(out Outline outline))
+        {
+            UnityEngine.Object.Destroy(outline);
+        }
+        label.text = text;
+        label.color = starColor;
+
+        // Parent size = 64x64, quality size = 20x20, top-right (0,0) -> (-4f,-10f)
+        label.rectTransform.anchoredPosition = new Vector2(-4f, -6f);
+
+        if (drawn == null)
+        {
+            drawnQuality.Add(label, new StrongBox<int>(quality_lvl));
+        }
+        else
+        {
+            drawn.Value = quality_lvl;
+        }
+
+        // TODO: Spawned items might break this, as they could have 99 stars.
+        // Possible fix, after x amount switch to: ★x[amount] = ★x99
+    }
+
+    private static string GetStarText(int quality_lvl)
+    {
+        if (starTexts.TryGetValue(quality_lvl, out string text))
+        {
+            return text;
+        }
+
         string stars;
-        element.m_quality.textWrappingMode = TextWrappingModes.PreserveWhitespaceNoWrap;
         if (quality_lvl >= 5) // Fix for modded items...
         {
             stars = $"<color=#ffffffff><size=10>{quality_lvl}</size>x </color>\u2605"; // Could be ★x5 or ★x99999
-            element.m_quality.alignment = TextAlignmentOptions.MidlineRight;
-            element.m_quality.rectTransform.sizeDelta = new Vector2(60f, 20f);
             if (quality_lvl > 99998) stars = $"<color=#ffffffff><size=10>MODDED</size> </color>\u2605"; // For them wack guys
         }
         else
         {
             stars = Helpers.Repeat("\u2605", quality_lvl);
-            element.m_quality.rectTransform.sizeDelta = new Vector2(quality_lvl * 10f, 20f);
         }
 
-        UnityEngine.Object.Destroy(element.m_quality.GetComponent<Outline>());
-        element.m_quality.text = $"<size=10>{stars}</size>";
-        element.m_quality.color = starColor;
-
-        // Parent size = 64x64, quality size = 20x20, top-right (0,0) -> (-4f,-10f)
-        element.m_quality.rectTransform.anchoredPosition = new Vector2(-4f, -6f);
-
-        // TODO: Spawned items might break this, as they could have 99 stars.
-        // Possible fix, after x amount switch to: ★x[amount] = ★x99
+        text = $"<size=10>{stars}</size>";
+        starTexts[quality_lvl] = text;
+        return text;
     }
 
     public static string HoverText(int quality_lvl)

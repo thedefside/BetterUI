@@ -37,14 +37,17 @@ static class CharacterStats
 
         if (menu.m_profileIndex >= 0 && menu.m_profileIndex < menu.m_profiles.Count)
         {
-            PlayerProfile playerProfile = menu.m_profiles[menu.m_profileIndex];
-            var enemyKillsStat = playerProfile.GetStat(PlayerStatType.EnemyKills, DifficultyRequirement.RawStats);
-            string kills = enemyKillsStat > 0 ? $"Kills: {enemyKillsStat}   " : string.Empty;
-            menu.m_csName.text = $"{playerProfile.GetName()}\n<size={fontSize}>{kills}Deaths: {playerProfile.GetStat(PlayerStatType.Deaths, DifficultyRequirement.RawStats)}   Crafts: {playerProfile.GetStat(PlayerStatType.Crafts, DifficultyRequirement.RawStats)}   Builds: {playerProfile.GetStat(PlayerStatType.Builds, DifficultyRequirement.RawStats)}</size>";
-            menu.m_csName.gameObject.SetActive(true);
-            Vector2 startBtnPos = (menu.m_csStartButton.transform as RectTransform).anchoredPosition;
-            menu.m_csName.rectTransform.anchoredPosition = new Vector2(menu.m_csName.rectTransform.anchoredPosition.x, startBtnPos.y + padding);
-            menu.SetupCharacterPreview(playerProfile);
+			try
+			{
+				PlayerProfile playerProfile = menu.m_profiles[menu.m_profileIndex];
+				var enemyKillsStat = playerProfile.GetStat(PlayerStatType.EnemyKills, DifficultyRequirement.RawStats);
+				string kills = enemyKillsStat > 0 ? $"Kills: {enemyKillsStat}   " : string.Empty;
+				menu.m_csName.text = $"{playerProfile.GetName()}\n<size={fontSize}>{kills}Deaths: {playerProfile.GetStat(PlayerStatType.Deaths, DifficultyRequirement.RawStats)}   Crafts: {playerProfile.GetStat(PlayerStatType.Crafts, DifficultyRequirement.RawStats)}   Builds: {playerProfile.GetStat(PlayerStatType.Builds, DifficultyRequirement.RawStats)}</size>";
+				menu.m_csName.gameObject.SetActive(true);
+				Vector2 startBtnPos = (menu.m_csStartButton.transform as RectTransform).anchoredPosition;
+				menu.m_csName.rectTransform.anchoredPosition = new Vector2(menu.m_csName.rectTransform.anchoredPosition.x, startBtnPos.y + padding);
+				menu.SetupCharacterPreview(playerProfile);
+			} catch {}
 
 			return;
         }
