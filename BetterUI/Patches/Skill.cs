@@ -28,7 +28,8 @@ class XPNotification
         }
 
         string str = Localization.instance.Localize(notif_str);
-        MessageHud.instance.ShowMessage(MessageHud.MessageType.TopLeft, $"<size={Main.notificationTextSizeXP.Value}>{str}</size>");
+        GameClasses.TopLeftNotifications.ShowSkillProgress(
+            skill.m_info.m_skill, $"<size={Main.notificationTextSizeXP.Value}>{str}</size>");
     }
 }
 
