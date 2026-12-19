@@ -4,6 +4,8 @@
 This mod updates the game UI with few subtle edits.
 You are able to edit and select what updates you want to use.
 
+Community contributions are welcome! Submit issues and pull requests on [GitHub](https://github.com/thedefside/BetterUI).
+
 ## Table of Contents
 1. [Features](#Features)
 2. [Changelog](#Changelog)
@@ -19,10 +21,14 @@ You are able to edit and select what updates you want to use.
  - Crafts
  - Builds
 
+<img width="600" src="https://i.imgur.com/N999gDx.jpeg">
+
 #### Customizable Player HUD
  - Makes player HUD elements movemable
  - Custom Health, Food, Stamina, Eitr, and Adrenaline bars that can be rotated and resized
  - Adjust text sizes
+
+<img width="600" src="https://i.imgur.com/PSIWiLy.jpeg">
 
 #### Customized Iventory Icons
  - Show item durability colors (green/yellow/orange/red) instead of white
@@ -32,15 +38,21 @@ You are able to edit and select what updates you want to use.
  - Adjustable Icon scale
  - Show all character stats when hovering the Shield icon
 
+<img width="600" src="https://i.imgur.com/5qojCbH.jpeg">
+
 #### Customizable Skills
  - Adds XP level for your character
  - Custom Character level increase notification
  - Custom Skill dialog with more info
  - Notifications for all XP gains
 
+<img width="600" src="https://i.imgur.com/QduyGDU.png">
+
 #### Custom Hover Text
  - Fermentor, Cooking Stations, Bee hive, and plants shows either time remaining or % complete
  - Chests can show % filled, filled/total, or just filled
+
+<img width="600" src="https://i.imgur.com/5Zmbq5V.jpeg">
 
 #### Custom Enemy HUD
  - Show Enemy level, stars, or both
@@ -52,6 +64,8 @@ You are able to edit and select what updates you want to use.
  - Show your own character's health bar above your head
  - Boss current/max health
  - Change distance enemy HUD appears
+
+<img width="600" src="https://i.imgur.com/0ejZjYk.jpeg">
 
 #### Custom Map
  - Change map pin size
@@ -120,3 +134,4 @@ __How do I edit the player HUD?__
   - JuniorAndria
   - thedefside
   - Azumatt
+  - jps60

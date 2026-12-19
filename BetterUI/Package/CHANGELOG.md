@@ -1,4 +1,8 @@
 # Changelog
+#### 2.5.16
+- Improve enemy HUD, hotbar, inventory, and custom bar performance by reducing repeated UI updates. (jps60)
+- Reduce startup configuration writes. (jps60)
+- Prevent repeated enemy level prefixes from accumulating on hidden HUDs. (jps60)
 #### 2.5.15
 - fix the friendly creature health bars
 - remove unneeded config option to turn the tamed creature health bar green (they are green in vanilla now)

@@ -21,7 +21,7 @@ namespace BetterUI
           MODNAME = "BetterUI",
           AUTHOR = "MK",
           GUID = AUTHOR + "_" + MODNAME,
-          VERSION = "2.5.15";
+          VERSION = "2.5.16";
 
         internal static ManualLogSource log;
         internal readonly Harmony harmony;
@@ -290,7 +290,7 @@ namespace BetterUI
             Config.SaveOnConfigSet = saveOnConfigSet;
             Config.Save();
 
-            this.Logger.LogInfo("BetterUI (Forever Maintained Version) loaded");
+            this.Logger.LogInfo("BetterUI - Reforged loaded");
         }
 
         private DurabilityBarStyle IntToDurabilityBarStyle(bool wasColorPaletteOn, int selectedColorPalette)
