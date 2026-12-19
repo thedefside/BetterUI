@@ -29,6 +29,7 @@ I'll add slowly new additions to the mod - and fix bugs that users report.
  - The `Bepinex-Publicizer` folder from the `.zip` should be placed under `<ValheimGameDirectory>\BepInEx\plugins`
  - Run the game once, BepInEx console should pop-up. At the background, BepInEx Publicizer will create assemblies  
  under `<ValheimGameDirectory>\valheim_Data\Managed\publicized_assemblies`
+ - Regenerate the publicized assemblies after game updates so the mod compiles against the current game API.
  
  You should now successfully build this project 🎉
  

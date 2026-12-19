@@ -1,52 +1,23 @@
-[<p align="center"><img width="600" src="https://i.imgur.com/uo5x73K.png"></p>](https://valheim.thunderstore.io/package/BetterUI_ForeverMaintained/BetterUI_ForeverMaintained/)
+[<p align="center"><img width="600" src="https://i.imgur.com/TvcCtRJ.png"></p>](https://valheim.thunderstore.io/package/thedefside/BetterUI_Reforged)
 
-# BetterUI: Forever Maintained for Valheim
+# BetterUI: Reforged for Valheim
 This mod updates the game UI with few subtle edits.
 You are able to edit and select what updates you want to use.
 
-
-# Support
-
-### Azumatt
-
-`DISCORD:` azumatt
-
-`STEAM:` https://steamcommunity.com/id/azumatt/
-
-For questions or comments, find me in the Hexium, Odin Plus Team Discord or in my own:
-
-<table width="100%">
-  <tr>
-    <td align="center">
-      <a href="https://hexium.gg">
-        <img
-          src="https://hexium.gg/assets/Logo.png"
-          alt="Hexium"
-          width="64"/>
-      </a>
-    </td>
-
-<td align="center">
-      <a href="https://discord.gg/Pb6bVMnFb2">
-        <img
-          src="https://i.imgur.com/XXP6HCU.png"
-          alt="Odin Plus Discord"
-          width="64"/>
-      </a>
-    </td>
-<td align="center">
-      <a href="https://discord.gg/pdHgy6Bsng">
-        <img
-          src="https://i.imgur.com/Xlcbmm9.png"
-          alt="Azumatt's Discord"
-          width="64"/>
-      </a>
-    </td>
-  </tr>
-</table>
+## Table of Contents
+1. [Features](#Features)
+2. [Changelog](#Changelog)
+3. [Installation](#Installation)
+4. [FAQ](#FAQ)
+5. [Thanks](#Thanks)  
 
 ## Features
 
+#### Add stats to the character select screen
+ - Kills
+ - Deaths
+ - Crafts
+ - Builds
 
 #### Customizable Player HUD
  - Makes player HUD elements movemable
@@ -84,12 +55,6 @@ For questions or comments, find me in the Hexium, Odin Plus Team Discord or in m
 
 #### Custom Map
  - Change map pin size
-
-## Changelog
-
-- Fixed some tooltip stuff, boss hud PR accepted, skills dialog fixes
-
-Full Changelog can be found on the wiki tab for this mod here: [https://valheim.thunderstore.io/package/BetterUI_ForeverMaintained/BetterUI_ForeverMaintained/wiki/](https://valheim.thunderstore.io/package/BetterUI_ForeverMaintained/BetterUI_ForeverMaintained/wiki/)
 
 ## Installation
 

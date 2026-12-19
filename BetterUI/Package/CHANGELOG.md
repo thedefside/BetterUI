@@ -1,5 +1,9 @@
 # Changelog
-
+#### 2.5.15
+- fix the friendly creature health bars
+- remove unneeded config option to turn the tamed creature health bar green (they are green in vanilla now)
+- add upgrade preview stats to the forge of potential
+- Fix character select stats throwing errors on Valheim 1.0.21
 #### 2.5.13
 - Remove the patch that has issues and wasn't even doing anything anyways.
 #### 2.5.12
