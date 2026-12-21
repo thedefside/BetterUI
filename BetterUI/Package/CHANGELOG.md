@@ -1,4 +1,7 @@
 # Changelog
+#### 2.5.17
+- Coalesce matching top-left notifications, including XP updates, pickups, status toggles, and repeated notices. (jps60)
+
 #### 2.5.16
 - Improve enemy HUD, hotbar, inventory, and custom bar performance by reducing repeated UI updates. (jps60)
 - Reduce startup configuration writes. (jps60)
