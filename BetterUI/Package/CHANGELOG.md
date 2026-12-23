@@ -1,4 +1,8 @@
 # Changelog
+#### 2.6.0
+- Add an optional death recap showing the cause of death, killing-blow damage, world day, days survived, maximum health, and active foods.
+- Wait for confirmation before respawning, with mouse and controller support. The recap is enabled by default and can be disabled with `showDeathRecap`.
+
 #### 2.5.17
 - Coalesce matching top-left notifications, including XP updates, pickups, status toggles, and repeated notices. (jps60)
 

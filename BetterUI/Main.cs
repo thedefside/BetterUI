@@ -21,7 +21,7 @@ namespace BetterUI
           MODNAME = "BetterUI",
           AUTHOR = "MK",
           GUID = AUTHOR + "_" + MODNAME,
-          VERSION = "2.5.17";
+          VERSION = "2.6.0";
 
         internal static ManualLogSource log;
         internal readonly Harmony harmony;
@@ -40,6 +40,9 @@ namespace BetterUI
         public static ConfigEntry<CustomBarState> customFoodBar;
         public static ConfigEntry<int> customBarTextSize;
         public static ConfigEntry<int> customFoodBarTextSize;
+
+        // Death recap
+        public static ConfigEntry<bool> showDeathRecap;
 
         // Player Inventory
         public static ConfigEntry<DurabilityBarStyle> durabilityBarColorPalette;
@@ -281,6 +284,12 @@ namespace BetterUI
             // xDataUI
             sectionName = "9 - xDataUI";
             uiData = Config.Bind(sectionName, nameof(uiData), "none", "This is your customized UI info. Edit to none, if having issues or wanting to reset positions.");
+
+            //
+            // Death recap
+            sectionName = "10 - Death Recap";
+            showDeathRecap = Config.Bind(sectionName, nameof(showDeathRecap), true,
+                "Show a death recap and wait for confirmation before respawning.");
 
             if (isDebug.Value)
             {

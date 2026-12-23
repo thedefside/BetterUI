@@ -15,6 +15,12 @@ Community contributions are welcome! Submit issues and pull requests on [GitHub]
 
 ## Features
 
+#### Death recap
+ - Shows the cause, killing-blow damage, world day, days survived, maximum health, and active foods.
+ - Waits for the Respawn button (or controller A) before respawning. Disable with `showDeathRecap`.
+
+<img width="600" src="https://i.imgur.com/3N37jgo.jpeg">
+
 #### Add stats to the character select screen
  - Kills
  - Deaths

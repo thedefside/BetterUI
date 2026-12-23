@@ -67,8 +67,12 @@
       <HintPath>$(GameDir)\valheim_Data\Managed\publicized_assemblies\assembly_valheim_publicized.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="Splatform_publicized">
+    <Reference Include="Splatform_publicized" Condition="Exists('$(GameDir)\valheim_Data\Managed\publicized_assemblies\Splatform_publicized.dll')">
       <HintPath>$(GameDir)\valheim_Data\Managed\publicized_assemblies\Splatform_publicized.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Splatform" Condition="!Exists('$(GameDir)\valheim_Data\Managed\publicized_assemblies\Splatform_publicized.dll')">
+      <HintPath>$(GameDir)\valheim_Data\Managed\Splatform.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="BepInEx">
@@ -341,6 +345,7 @@
     <Compile Include="GameClasses\BeeHive.cs" />
     <Compile Include="GameClasses\Container.cs" />
     <Compile Include="GameClasses\CookingStation.cs" />
+    <Compile Include="GameClasses\DeathRecap.cs" />
     <Compile Include="GameClasses\EnemyHud.cs" />
     <Compile Include="GameClasses\FejdStartup.cs" />
     <Compile Include="GameClasses\Fermenter.cs" />
