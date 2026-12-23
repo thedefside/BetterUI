@@ -1,7 +1,7 @@
 {
   "name": "BetterUI_Reforged",
   "description": "Customizable Valheim UI improvements, including HUDs, item tooltips, crafting previews, and skill information.",
-  "version_number": "2.6.0",
+  "version_number": "2.6.1",
   "website_url": "https://github.com/thedefside/BetterUI",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360"

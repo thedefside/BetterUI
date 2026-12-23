@@ -1,4 +1,8 @@
 # Changelog
+#### 2.6.1
+- Arrange the death recap in two columns and show maximum stamina, armor, and total deaths.
+- Display enemy stars as yellow symbols and remove the world day from the recap.
+
 #### 2.6.0
 - Add an optional death recap showing the cause of death, killing-blow damage, world day, days survived, maximum health, and active foods.
 - Wait for confirmation before respawning, with mouse and controller support. The recap is enabled by default and can be disabled with `showDeathRecap`.

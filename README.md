@@ -9,7 +9,7 @@ I'll add slowly new additions to the mod - and fix bugs that users report.
 
 Community contributions are welcome! Submit issues and pull requests on [GitHub](https://github.com/thedefside/BetterUI).
 
-The death recap shows the cause, killing-blow damage, world day, days survived, maximum health, and active foods. It waits for the Respawn button or controller A; set `showDeathRecap` to `false` to use the normal death screen.
+The death recap shows the cause above two columns: killing-blow damage and total deaths on the left, and maximum health and stamina, armor, days survived, and active foods on the right. It waits for the Respawn button or controller A; set `showDeathRecap` to `false` to use the normal death screen.
 
 ## Where to download 
 [Thunderstore](https://valheim.thunderstore.io/package/thedefside/BetterUI_Reforged/)  _*suggesting to use their mod manager for an quick & easy install_ ([r2modman](https://valheim.thunderstore.io/package/ebkr/r2modman/))

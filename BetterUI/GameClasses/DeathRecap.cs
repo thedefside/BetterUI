@@ -10,9 +10,27 @@ namespace BetterUI.GameClasses;
 [HarmonyPatch]
 internal static class DeathRecap
 {
-    private static string? pendingText;
+    private sealed class RecapContent
+    {
+        internal readonly string Cause;
+        internal readonly string Damage;
+        internal readonly string Stats;
+
+        internal RecapContent(string cause, string damage, string stats)
+        {
+            Cause = cause;
+            Damage = damage;
+            Stats = stats;
+        }
+
+        internal string Text => Cause + "\n" + Damage + "\n\n" + Stats;
+    }
+
+    private static RecapContent? pendingRecap;
     private static WarningPopup? recapPopup;
     private static TMP_Text? formattedBody;
+    private static readonly List<GameObject> recapTextObjects = new List<GameObject>();
+    private static bool previousBodyEnabled;
     private static bool previousAutoSizing;
     private static float previousMinSize;
     private static float previousFontSize;
@@ -25,7 +43,7 @@ internal static class DeathRecap
         if (__instance != Player.m_localPlayer || !__instance.m_nview.IsOwner())
             return;
 
-        pendingText = null;
+        pendingRecap = null;
         if (!Main.showDeathRecap.Value)
             return;
         if (!UnifiedPopup.IsAvailable())
@@ -35,30 +53,37 @@ internal static class DeathRecap
         }
 
         HitData hit = __instance.m_lastHit;
-        var text = new StringBuilder();
-        text.Append("Killed by: ").AppendLine(GetCause(hit));
-        text.Append("World day: ").AppendLine(EnvMan.instance.GetDay().ToString());
-        text.Append("Days survived: ").AppendLine(Game.instance.GetPlayerProfile()
-            .GetStat(PlayerStatType.ConsecutiveDaysSurvived, DifficultyRequirement.RawStats).ToString("0"));
-        text.Append("Max health: ").AppendLine(__instance.GetMaxHealth().ToString("0.#"));
-
-        var foods = new List<string>();
-        foreach (Player.Food food in __instance.GetFoods())
-            foods.Add(Localization.instance.Localize(food.m_item.m_shared.m_name));
-        text.Append("Food: ").AppendLine(foods.Count == 0 ? "None" : string.Join(", ", foods));
-        text.AppendLine("\nKilling blow:");
-        bool hasDamage = hit != null && AppendDamage(text, hit.m_damage);
+        string cause = "Killed by: " + GetCause(hit);
+        var damage = new StringBuilder("Killing blow:\n");
+        bool hasDamage = hit != null && AppendDamage(damage, hit.m_damage);
         float worldLevelBonus = hit == null ? 0f : hit.GetTotalDamage() - hit.m_damage.GetTotalDamage();
         if (worldLevelBonus > 0f)
         {
             if (hasDamage)
-                text.AppendLine();
-            text.Append("World level bonus: ").Append(worldLevelBonus.ToString("0.#"));
+                damage.AppendLine();
+            damage.Append("World level bonus: ").Append(worldLevelBonus.ToString("0.#"));
             hasDamage = true;
         }
         if (!hasDamage)
-            text.Append("Unknown");
-        pendingText = text.ToString();
+            damage.Append("Unknown");
+
+        PlayerProfile profile = Game.instance.GetPlayerProfile();
+        // The game increments this stat immediately after the death prefix runs.
+        damage.AppendLine().AppendLine().Append("Total deaths: ").Append((profile
+            .GetStat(PlayerStatType.Deaths, DifficultyRequirement.RawStats) + 1f).ToString("0"));
+
+        var foods = new List<string>();
+        foreach (Player.Food food in __instance.GetFoods())
+            foods.Add(Localization.instance.Localize(food.m_item.m_shared.m_name));
+
+        var stats = new StringBuilder("Character stats:\n");
+        stats.Append("Max health: ").AppendLine(__instance.GetMaxHealth().ToString("0.#"));
+        stats.Append("Max stamina: ").AppendLine(__instance.GetMaxStamina().ToString("0.#"));
+        stats.Append("Armor: ").AppendLine(__instance.GetBodyArmor().ToString("0.#"));
+        stats.Append("Days survived: ").AppendLine(profile
+            .GetStat(PlayerStatType.ConsecutiveDaysSurvived, DifficultyRequirement.RawStats).ToString("0"));
+        stats.Append("Food: ").Append(foods.Count == 0 ? "None" : string.Join(", ", foods));
+        pendingRecap = new RecapContent(cause, damage.ToString(), stats.ToString());
     }
 
     private static string GetCause(HitData? hit)
@@ -71,7 +96,9 @@ internal static class DeathRecap
         {
             string name = Localization.instance.Localize(attacker.GetHoverName());
             int stars = attacker.GetLevel() - 1;
-            return stars > 0 && !attacker.IsPlayer() ? $"{stars} Star {name}" : name;
+            return stars > 0 && !attacker.IsPlayer()
+                ? FormatStarredName(name, stars)
+                : name;
         }
 
         switch (hit.m_hitType)
@@ -100,6 +127,11 @@ internal static class DeathRecap
             case HitData.HitType.DrawBridge: return "Drawbridge";
             default: return "Unknown";
         }
+    }
+
+    private static string FormatStarredName(string name, int stars)
+    {
+        return $"<color=yellow>{new string('\u2605', stars)}</color> {name}";
     }
 
     private static bool AppendDamage(StringBuilder text, HitData.DamageTypes damage)
@@ -134,14 +166,14 @@ internal static class DeathRecap
     [HarmonyPatch(typeof(Player), nameof(Player.Message))]
     private static bool HideDeathMessage(MessageHud.MessageType type, string msg)
     {
-        return pendingText == null || type != MessageHud.MessageType.Center || msg != "$msg_youdied";
+        return pendingRecap == null || type != MessageHud.MessageType.Center || msg != "$msg_youdied";
     }
 
     [HarmonyPrefix]
     [HarmonyPatch(typeof(Game), "_RequestRespawn")]
     private static bool ShowBeforeRespawn(Game __instance)
     {
-        if (pendingText == null || !__instance.m_respawnAfterDeath)
+        if (pendingRecap == null || !__instance.m_respawnAfterDeath)
             return true;
 
         if (recapPopup != null)
@@ -150,13 +182,13 @@ internal static class DeathRecap
         if (!UnifiedPopup.IsAvailable())
         {
             Main.log.LogWarning("Death recap popup unavailable; continuing with the normal respawn.");
-            pendingText = null;
+            pendingRecap = null;
             return true;
         }
 
-        recapPopup = new WarningPopup(Localization.instance.Localize("$msg_youdied"), pendingText, () =>
+        recapPopup = new WarningPopup(Localization.instance.Localize("$msg_youdied"), pendingRecap.Text, () =>
         {
-            pendingText = null;
+            pendingRecap = null;
             recapPopup = null;
             RestoreBodyStyle();
             UnifiedPopup.Pop();
@@ -179,24 +211,114 @@ internal static class DeathRecap
     [HarmonyPatch(typeof(UnifiedPopup), "Show")]
     private static void StyleRecap(UnifiedPopup __instance, PopupBase popup)
     {
-        if (popup != recapPopup)
+        if (popup != recapPopup || pendingRecap == null)
             return;
 
         __instance.buttonCenterText.text = "Respawn";
         formattedBody = __instance.bodyText;
+        previousBodyEnabled = formattedBody.enabled;
         previousAutoSizing = formattedBody.enableAutoSizing;
         previousMinSize = formattedBody.fontSizeMin;
         previousFontSize = formattedBody.fontSize;
         previousAlignment = formattedBody.alignment;
+
+        if (TryCreateColumns(__instance, pendingRecap))
+        {
+            formattedBody.enabled = false;
+            return;
+        }
+
+        Main.log.LogWarning("Cannot fit death recap columns in the popup; using the standard layout.");
         formattedBody.enableAutoSizing = true;
         formattedBody.fontSizeMin = 12f;
         formattedBody.alignment = TextAlignmentOptions.Left;
     }
 
+    private static bool TryCreateColumns(UnifiedPopup popup, RecapContent recap)
+    {
+        TMP_Text body = popup.bodyText;
+        if (!(body.transform.parent is RectTransform parent))
+            return false;
+
+        Canvas.ForceUpdateCanvases();
+        Rect bodyBounds = GetRelativeRect(parent, body.rectTransform);
+        Rect titleBounds = GetRelativeRect(parent, popup.headerText.rectTransform);
+        Rect buttonBounds = GetRelativeRect(parent, popup.buttonCenter.GetComponent<RectTransform>());
+        if (!TryGetColumnBounds(bodyBounds, titleBounds, buttonBounds,
+                out Rect causeBounds, out Rect damageBounds, out Rect statsBounds))
+            return false;
+
+        CreateRecapText(body, parent, "BetterUI Death Recap Cause", recap.Cause, causeBounds);
+        CreateRecapText(body, parent, "BetterUI Death Recap Damage", recap.Damage, damageBounds);
+        CreateRecapText(body, parent, "BetterUI Death Recap Stats", recap.Stats, statsBounds);
+        return true;
+    }
+
+    private static bool TryGetColumnBounds(Rect body, Rect title, Rect button,
+        out Rect cause, out Rect damage, out Rect stats)
+    {
+        const float padding = 8f;
+        float bottom = button.yMax + padding;
+        float top = title.yMin - padding;
+        float height = top - bottom;
+        float columnWidth = body.width - padding;
+        float causeHeight = height * 0.22f;
+        float columnHeight = height - causeHeight - padding;
+        float damageWidth = columnWidth * 0.4f;
+        cause = new Rect(body.xMin, top - causeHeight, body.width, causeHeight);
+        damage = new Rect(body.xMin, bottom, damageWidth, columnHeight);
+        stats = new Rect(body.xMin + damageWidth + padding, bottom, columnWidth - damageWidth, columnHeight);
+        return columnWidth > 0f && columnHeight > 0f && causeHeight > 0f;
+    }
+
+    private static Rect GetRelativeRect(RectTransform parent, RectTransform target)
+    {
+        var corners = new Vector3[4];
+        target.GetWorldCorners(corners);
+        Vector3 min = parent.InverseTransformPoint(corners[0]);
+        Vector3 max = parent.InverseTransformPoint(corners[2]);
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+    }
+
+    private static void CreateRecapText(TMP_Text template, RectTransform parent, string name, string value, Rect bounds)
+    {
+        var textObject = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        recapTextObjects.Add(textObject);
+        var rect = textObject.GetComponent<RectTransform>();
+        rect.SetParent(parent, false);
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = bounds.size;
+        rect.anchoredPosition = bounds.center - parent.rect.center;
+
+        TMP_Text text = textObject.GetComponent<TMP_Text>();
+        text.font = template.font;
+        text.fontSharedMaterial = template.fontSharedMaterial;
+        text.color = template.color;
+        text.fontStyle = template.fontStyle;
+        text.alignment = TextAlignmentOptions.TopLeft;
+        text.textWrappingMode = TextWrappingModes.Normal;
+        text.enableAutoSizing = true;
+        text.fontSizeMin = 1f;
+        text.fontSizeMax = Mathf.Max(12f, Mathf.Min(template.fontSize, 20f));
+        text.raycastTarget = false;
+        text.text = value;
+    }
+
     private static void RestoreBodyStyle()
     {
+        foreach (GameObject textObject in recapTextObjects)
+        {
+            if (textObject != null)
+            {
+                textObject.SetActive(false);
+                UnityEngine.Object.Destroy(textObject);
+            }
+        }
+        recapTextObjects.Clear();
         if (formattedBody != null)
         {
+            formattedBody.enabled = previousBodyEnabled;
             formattedBody.enableAutoSizing = previousAutoSizing;
             formattedBody.fontSizeMin = previousMinSize;
             formattedBody.fontSize = previousFontSize;
@@ -209,7 +331,7 @@ internal static class DeathRecap
     [HarmonyPatch(typeof(Game), "OnDestroy")]
     private static void ClearPending()
     {
-        pendingText = null;
+        pendingRecap = null;
         recapPopup = null;
         RestoreBodyStyle();
     }

@@ -16,7 +16,7 @@ Community contributions are welcome! Submit issues and pull requests on [GitHub]
 ## Features
 
 #### Death recap
- - Shows the cause, killing-blow damage, world day, days survived, maximum health, and active foods.
+ - Shows the cause above two columns: killing-blow damage and total deaths on the left, and maximum health and stamina, armor, days survived, and active foods on the right.
  - Waits for the Respawn button (or controller A) before respawning. Disable with `showDeathRecap`.
 
 <img width="600" src="https://i.imgur.com/3N37jgo.jpeg">
