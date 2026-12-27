@@ -21,7 +21,7 @@ namespace BetterUI
           MODNAME = "BetterUI",
           AUTHOR = "MK",
           GUID = AUTHOR + "_" + MODNAME,
-          VERSION = "2.6.1";
+          VERSION = "2.7.0";
 
         internal static ManualLogSource log;
         internal readonly Harmony harmony;
@@ -40,6 +40,18 @@ namespace BetterUI
         public static ConfigEntry<CustomBarState> customFoodBar;
         public static ConfigEntry<int> customBarTextSize;
         public static ConfigEntry<int> customFoodBarTextSize;
+        public static ConfigEntry<bool> showInventoryCapacityBar;
+        public static ConfigEntry<InventoryBarIconSide> inventoryBarIconSide;
+        public static ConfigEntry<bool> showWorldDayTime;
+        public static ConfigEntry<bool> dayTimeBelowMinimap;
+        public static ConfigEntry<bool> dayTime24Hour;
+        public static ConfigEntry<bool> showCompass;
+        public static ConfigEntry<bool> compassUsePlayerDirection;
+        public static ConfigEntry<bool> compassShowCenter;
+        public static ConfigEntry<bool> compassShowMapMarkers;
+        public static ConfigEntry<bool> compassShowPlayers;
+        public static ConfigEntry<bool> enableCharacterEdit;
+        public static ConfigEntry<bool> enableRgbHair;
 
         // Death recap
         public static ConfigEntry<bool> showDeathRecap;
@@ -64,7 +76,7 @@ namespace BetterUI
         public static ConfigEntry<TimeLeftStyle> timeLeftHoverTextPlant;
         public static ConfigEntry<TimeLeftStyle> timeLeftHoverTextCookingStation;
         public static ConfigEntry<TimeLeftStyle> timeLeftHoverTextBeeHive;
-        public static ConfigEntry<ChestHasRoomStyle> chestHasRoomHoverText;
+        public static ConfigEntry<bool> showContainerContents;
 
         // Character XP
         public static ConfigEntry<bool> showCharacterXP;
@@ -91,6 +103,7 @@ namespace BetterUI
 
         // Map
         public static ConfigEntry<float> mapPinScaleSize;
+        public static ConfigEntry<bool> showMapCoordinates;
 
         // xUIData
         public static ConfigEntry<string> uiData;
@@ -115,10 +128,6 @@ namespace BetterUI
 
             string sectionName;
 
-            // Don't be tempted to rename the sections. That resets all its config values for every user
-            // The same goes for moving items between sections
-            // That's also why there is no section number counter
-
             //
             // Player HUD
             sectionName = "1 - Player HUD";
@@ -134,30 +143,28 @@ namespace BetterUI
 
             customBarTextSize = Config.Bind(sectionName, nameof(customBarTextSize), 15, "Font size of the text on the custom bars.");
             customFoodBarTextSize = Config.Bind(sectionName, nameof(customFoodBarTextSize), 15, "Font size of the duration text of food items in the custom food bar.");
+            showInventoryCapacityBar = Config.Bind(sectionName, nameof(showInventoryCapacityBar), true, "Show movable weight and inventory slot bars.");
+            inventoryBarIconSide = Config.Bind(sectionName, nameof(inventoryBarIconSide), InventoryBarIconSide.Left, "Place the inventory capacity icon to the left or right of the bars.");
 
-            // Player HUD RESTART
-            sectionName = "1 - Player HUD (Requires Logout)";
-
-            bool editingDefault = GetOldOrDefaultConfigValue(new ConfigDefinition("1 - Player HUD", nameof(enablePlayerHudEditing)), true);
-            enablePlayerHudEditing = Config.Bind(sectionName, nameof(enablePlayerHudEditing), editingDefault, "Enable the ability to edit the player HUD by pressing a hotkey.");
+            enablePlayerHudEditing = BindMovedHudSetting(nameof(enablePlayerHudEditing), true, "Enable the ability to edit the player HUD by pressing a hotkey.");
 
             bool healthDefault = GetOldOrDefaultConfigValue(new ConfigDefinition("1 - Player HUD", "useCustomHealthBar"), false);
             healthDefault |= GetOldOrDefaultConfigValue(new ConfigDefinition("1 - Player HUD (Requires Logout)", "useCustomHealthBar"), false);
-            customHealthBar = Config.Bind(sectionName, nameof(customHealthBar), healthDefault ? CustomBarState.on0Degrees : CustomBarState.off, $"Resizable, rotatable HP bar. This bar will always be the same size and will not get longer when you eat. Will also disable the default food bar, so {nameof(customFoodBar)} will be enabled automatically.");
+            customHealthBar = BindMovedHudSetting(nameof(customHealthBar), healthDefault ? CustomBarState.on0Degrees : CustomBarState.off, $"Resizable, rotatable HP bar. This bar will always be the same size and will not get longer when you eat. Will also disable the default food bar, so {nameof(customFoodBar)} will be enabled automatically.");
             customHealthBar.SettingChanged += (_, _) => CustomHealthBar_SettingChanged();
             RemoveOldConfigValue<int>(new ConfigDefinition("1 - Player HUD", "healthBarRotation"));
-            RemoveOldConfigValue<int>(new ConfigDefinition(sectionName, "customHealthBarRotation"));
+            RemoveOldConfigValue<int>(new ConfigDefinition("1 - Player HUD (Requires Logout)", "customHealthBarRotation"));
 
             bool staminaDefault = GetOldOrDefaultConfigValue(new ConfigDefinition("1 - Player HUD", "useCustomStaminaBar"), false);
-            staminaDefault |= GetOldOrDefaultConfigValue(new ConfigDefinition(sectionName, "useCustomStaminaBar"), false);
-            customStaminaBar = Config.Bind(sectionName, nameof(customStaminaBar), staminaDefault ? CustomBarState.on0Degrees : CustomBarState.off, "Resizable, rotatable stamina bar. This bar will always be visible and will not get longer when you eat.");
+            staminaDefault |= GetOldOrDefaultConfigValue(new ConfigDefinition("1 - Player HUD (Requires Logout)", "useCustomStaminaBar"), false);
+            customStaminaBar = BindMovedHudSetting(nameof(customStaminaBar), staminaDefault ? CustomBarState.on0Degrees : CustomBarState.off, "Resizable, rotatable stamina bar. This bar will always be visible and will not get longer when you eat.");
             customStaminaBar.SettingChanged += (_, _) => CustomStaminaBar_SettingChanged();
             RemoveOldConfigValue<int>(new ConfigDefinition("1 - Player HUD", "staminaBarRotation"));
-            RemoveOldConfigValue<int>(new ConfigDefinition(sectionName, "customStaminaBarRotation"));
+            RemoveOldConfigValue<int>(new ConfigDefinition("1 - Player HUD (Requires Logout)", "customStaminaBarRotation"));
 
             bool foodDefault = GetOldOrDefaultConfigValue(new ConfigDefinition("1 - Player HUD", "useCustomFoodBar"), false);
-            foodDefault |= GetOldOrDefaultConfigValue(new ConfigDefinition(sectionName, "useCustomFoodBar"), false);
-            customFoodBar = Config.Bind(sectionName, nameof(customFoodBar), foodDefault ? CustomBarState.on0Degrees : CustomBarState.off, $"Resizable, rotatable food bar. Requires {nameof(customHealthBar)}.");
+            foodDefault |= GetOldOrDefaultConfigValue(new ConfigDefinition("1 - Player HUD (Requires Logout)", "useCustomFoodBar"), false);
+            customFoodBar = BindMovedHudSetting(nameof(customFoodBar), foodDefault ? CustomBarState.on0Degrees : CustomBarState.off, $"Resizable, rotatable food bar. Requires {nameof(customHealthBar)}.");
             // if the customHealthBar is enabled the vanilla food bar is removed. If the customeFoodBAr is disabled, enable it so the user doesn't end up with no food bar.
             if (customHealthBar.Value != CustomBarState.off && customFoodBar.Value == CustomBarState.off)
             {
@@ -165,14 +172,14 @@ namespace BetterUI
             }
             customFoodBar.SettingChanged += (_, _) => CustomFoodBar_SettingChanged();
             RemoveOldConfigValue<int>(new ConfigDefinition("1 - Player HUD", "foodBarRotation"));
-            RemoveOldConfigValue<int>(new ConfigDefinition(sectionName, "customFoodBarRotation"));
+            RemoveOldConfigValue<int>(new ConfigDefinition("1 - Player HUD (Requires Logout)", "customFoodBarRotation"));
 
             bool eitrDefault = GetOldOrDefaultConfigValue(new ConfigDefinition("1 - Player HUD", "useCustomEitrBar"), false);
-            customEitrBar = Config.Bind(sectionName, nameof(customEitrBar), eitrDefault ? CustomBarState.on0Degrees : CustomBarState.off, "Resizable, rotatable eitr bar. If you don't know what this is yet, just keep it disabled. This bar will always be visible and will not get longer when you eat.");
+            customEitrBar = BindMovedHudSetting(nameof(customEitrBar), eitrDefault ? CustomBarState.on0Degrees : CustomBarState.off, "Resizable, rotatable eitr bar. If you don't know what this is yet, just keep it disabled. This bar will always be visible and will not get longer when you eat.");
             customEitrBar.SettingChanged += (_, _) => CustomEitrBar_SettingChanged();
-            RemoveOldConfigValue<int>(new ConfigDefinition(sectionName, "customSpoilerBarRotation"));
+            RemoveOldConfigValue<int>(new ConfigDefinition("1 - Player HUD (Requires Logout)", "customSpoilerBarRotation"));
 
-            customAdrenalineBar = Config.Bind(sectionName, nameof(customAdrenalineBar), CustomBarState.off, "Resizable, rotatable adrenaline bar. If you don't know what this is yet, just keep it disabled. This bar will always be visible and will not get longer when you eat.");
+            customAdrenalineBar = BindMovedHudSetting(nameof(customAdrenalineBar), CustomBarState.off, "Resizable, rotatable adrenaline bar. If you don't know what this is yet, just keep it disabled. This bar will always be visible and will not get longer when you eat.");
             customAdrenalineBar.SettingChanged += (_, _) => CustomAdrenalineBar_SettingChanged();
 
             //
@@ -217,14 +224,14 @@ namespace BetterUI
 
             timeLeftHoverTextBeeHive = Config.Bind(sectionName, nameof(timeLeftHoverTextBeeHive), TimeLeftStyle.MinutesSecondsLeft, "Select duration display. Disabled = Default, PercentageDone = % Done, MinutesSecondsLeft = min:sec left.");
 
-            int chestStyleDefault = GetOldOrDefaultConfigValue(new ConfigDefinition(sectionName, "chestHasRoomStyle"), 2);
-            chestHasRoomHoverText = Config.Bind(sectionName, nameof(chestHasRoomHoverText), IntToChestHasRoomStyle(chestStyleDefault), "Select how chest emptiness is displayed. Disabled = Default | Percentage = % | ItemsSlashMaxRoom= used / total slots. | AmountOfFreeSlots = count of free slots.");
+            showContainerContents = BindContainerContents(sectionName);
 
             //
             // Character XP
             sectionName = "5 - Character XP";
 
             showCharacterXP = Config.Bind(sectionName, nameof(showCharacterXP), true, "Enable character XP. This combines all skill levels to show overall character progress.");
+            showCharacterXP.SettingChanged += (_, _) => BetterHud.InvalidateCharacterXP();
 
             showXPNotifications = Config.Bind(sectionName, nameof(showXPNotifications), true, "Show whenever you gain xp from actions.");
 
@@ -234,10 +241,13 @@ namespace BetterUI
 
             skipRunningSkillNotifications = Config.Bind(sectionName, nameof(skipRunningSkillNotifications), true, "Whether to ignore xp gain notifications for the running skill.");
 
-            // Character XP RESTART
-            sectionName = "5 - Character XP (Requires Logout)";
-
-            bool expBarDefault = GetOldOrDefaultConfigValue(new ConfigDefinition("5 - Character XP", nameof(showCharacterXpBar)), true);
+            bool expBarDefault = true;
+            if (TryGetOldConfigValue(new ConfigDefinition("5 - Character XP (Requires Logout)", nameof(showCharacterXpBar)), ref expBarDefault))
+            {
+                // The logout-section value was the active setting in earlier versions.
+                bool obsoleteValue = true;
+                TryGetOldConfigValue(new ConfigDefinition(sectionName, nameof(showCharacterXpBar)), ref obsoleteValue);
+            }
             showCharacterXpBar = Config.Bind(sectionName, nameof(showCharacterXpBar), expBarDefault, "Show Character XP bar on the bottom of the screen. Character XP must be enabled.");
 
             //
@@ -273,6 +283,7 @@ namespace BetterUI
             sectionName = "7 - Map";
 
             mapPinScaleSize = Config.Bind(sectionName, nameof(mapPinScaleSize), 1f, "Scale map pins by this factor. Ex. 1.5 makes them 150% of their original size.");
+            showMapCoordinates = Config.Bind(sectionName, nameof(showMapCoordinates), true, "Show player and cursor coordinates while the large map is open.");
 
             //
             // Debug
@@ -291,6 +302,22 @@ namespace BetterUI
             showDeathRecap = Config.Bind(sectionName, nameof(showDeathRecap), true,
                 "Show a death recap and wait for confirmation before respawning.");
 
+            sectionName = "11 - Day and Time";
+            showWorldDayTime = Config.Bind(sectionName, nameof(showWorldDayTime), true, "Show the world day and time by the minimap.");
+            dayTimeBelowMinimap = Config.Bind(sectionName, nameof(dayTimeBelowMinimap), true, "Place the day and time below the minimap instead of above it.");
+            dayTime24Hour = Config.Bind(sectionName, nameof(dayTime24Hour), true, "Display world time using a 24-hour clock.");
+
+            sectionName = "12 - Compass";
+            showCompass = Config.Bind(sectionName, nameof(showCompass), true, "Show a compass with nearby map and player markers.");
+            compassUsePlayerDirection = Config.Bind(sectionName, nameof(compassUsePlayerDirection), false, "Use the character's direction instead of the camera direction.");
+            compassShowCenter = Config.Bind(sectionName, nameof(compassShowCenter), true, "Show the center direction indicator.");
+            compassShowMapMarkers = Config.Bind(sectionName, nameof(compassShowMapMarkers), true, "Show nearby map markers on the compass.");
+            compassShowPlayers = Config.Bind(sectionName, nameof(compassShowPlayers), true, "Show nearby players sharing their position on the compass.");
+
+            sectionName = "13 - Character Edit";
+            enableCharacterEdit = Config.Bind(sectionName, nameof(enableCharacterEdit), true, "Allow editing an existing character from character selection.");
+            enableRgbHair = Config.Bind(sectionName, nameof(enableRgbHair), true, "Use RGB and brightness sliders for hair and beard color.");
+
             if (isDebug.Value)
             {
                 PrintOrphanedEntries();
@@ -308,10 +335,27 @@ namespace BetterUI
             {
                 return DurabilityBarStyle.Disabled;
             }
+
             else
             {
                 return selectedColorPalette == 0 ? DurabilityBarStyle.GreenYellowOrangeRed : DurabilityBarStyle.WhiteLightYellowLightCyanBlue;
             }
+        }
+
+        private ConfigEntry<T> BindMovedHudSetting<T>(string key, T defaultValue, string description)
+        {
+            TryGetOldConfigValue(new ConfigDefinition("1 - Player HUD (Requires Logout)", key), ref defaultValue);
+            return Config.Bind("1 - Player HUD", key, defaultValue, description);
+        }
+
+        private ConfigEntry<bool> BindContainerContents(string sectionName)
+        {
+            ChestHasRoomStyle oldChestStyle = ChestHasRoomStyle.ItemsSlashMaxRoom;
+            bool hadChestStyle = TryGetOldConfigValue(new ConfigDefinition(sectionName, "chestHasRoomHoverText"), ref oldChestStyle);
+            int olderChestStyle = 2;
+            if (TryGetOldConfigValue(new ConfigDefinition(sectionName, "chestHasRoomStyle"), ref olderChestStyle) && !hadChestStyle)
+                oldChestStyle = IntToChestHasRoomStyle(olderChestStyle);
+            return Config.Bind(sectionName, nameof(showContainerContents), oldChestStyle != ChestHasRoomStyle.Disabled, "Show container capacity and contents in hover text.");
         }
 
         private ChestHasRoomStyle IntToChestHasRoomStyle(int value)
@@ -417,8 +461,10 @@ namespace BetterUI
 
             try
             {
-                object iolock = AccessTools.FieldRefAccess<ConfigFile, object>("_ioLock").Invoke(Config);
-                Dictionary<ConfigDefinition, string> orphanedEntries = (Dictionary<ConfigDefinition, string>)AccessTools.PropertyGetter(typeof(ConfigFile), "OrphanedEntries").Invoke(Config, new object[0]);
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                object iolock = typeof(ConfigFile).GetField("_ioLock", flags).GetValue(Config);
+                Dictionary<ConfigDefinition, string> orphanedEntries =
+                    (Dictionary<ConfigDefinition, string>)typeof(ConfigFile).GetProperty("OrphanedEntries", flags).GetValue(Config);
 
                 lock (iolock)
                 {
@@ -437,7 +483,7 @@ namespace BetterUI
             }
             catch (Exception e)
             {
-                BetterUI.Main.log.LogWarning($"Error getting orphaned entry: {e.StackTrace}");
+                BetterUI.Main.log.LogWarning($"Error getting orphaned entry: {e}");
             }
 
             return false;
@@ -469,6 +515,12 @@ namespace BetterUI
             {
                 BetterUI.Main.log.LogWarning($"Error logging orphaned entries: {e.StackTrace}");
             }
+        }
+
+        public enum InventoryBarIconSide
+        {
+            Left,
+            Right
         }
 
         public enum CustomBarState

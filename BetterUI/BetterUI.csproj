@@ -39,6 +39,10 @@
       <HintPath>$(GameDir)\valheim_Data\Managed\publicized_assemblies\assembly_guiutils_publicized.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="gui_framework">
+      <HintPath>$(GameDir)\valheim_Data\Managed\gui_framework.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="assembly_lux_publicized">
       <HintPath>$(GameDir)\valheim_Data\Managed\publicized_assemblies\assembly_lux_publicized.dll</HintPath>
       <Private>False</Private>
@@ -374,7 +378,6 @@
     <Compile Include="Patches\Skill.cs" />
     <Compile Include="Patches\TextScaler.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Content Include="Changelog.txt" />
     <Content Include="Package\icon.png" />
     <None Include="GameDir.targets" />
     <None Include="Package\manifest.json" />

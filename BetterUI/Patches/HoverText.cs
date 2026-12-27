@@ -7,8 +7,6 @@ static class HoverText
 {
     private static readonly string useKey = "[<color=#ffff00ff><b>$KEY_Use</b></color>]";
 
-    private static readonly string _containerBase = "[<color=#ffff00ff><b>$KEY_Use</b></color>] $piece_container_open";
-
     // [E] Cook item
     private static readonly string _cookItem = "[<color=#ffff00ff><b>$KEY_Use</b></color>] $piece_cstand_cook";
 
@@ -90,33 +88,6 @@ static class HoverText
             default:
                 return true;
         }
-    }
-
-    public static string PatchContainer(Container container)
-    {
-        /*
-        string room = Main.chestHasRoomStyle.Value == 1 ?
-          $"{container.m_inventory.SlotsUsedPercentage():F0}%" :
-          $"{container.m_inventory.NrOfItems()}/{container.m_inventory.GetWidth() * container.m_inventory.GetHeight()}";
-        */
-        string room;
-        switch (Main.chestHasRoomHoverText.Value)
-        {
-            case ChestHasRoomStyle.Percentage:
-                room = $"{container.m_inventory.SlotsUsedPercentage():F0}%";
-                break;
-            case ChestHasRoomStyle.ItemsSlashMaxRoom:
-                room = $"{container.m_inventory.NrOfItems()}/{container.m_inventory.GetWidth() * container.m_inventory.GetHeight()}";
-                break;
-            case ChestHasRoomStyle.AmountOfFreeSlots:
-                room = $"{container.m_inventory.GetEmptySlots()}";
-                break;
-            default:
-                room = $"{container.m_inventory.SlotsUsedPercentage():F0}%";
-                break;
-        }
-
-        return Localization.instance.Localize($"{container.m_name} ( {room} )\n{_containerBase}");
     }
 
     public static bool PatchCookingStation(CookingStation cookingStation, ref string hoverText)

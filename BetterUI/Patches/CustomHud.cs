@@ -14,6 +14,9 @@ internal static class CustomHud
     private static Transform hudRoot;
     private static Transform invRoot;
     private static Transform baseRoot;
+    private static GameObject grid;
+    private static readonly Vector3[] hintCorners = new Vector3[4];
+    private static bool hintBoundsWarning;
     public static readonly string templateSuffix = "_template";
 
     // In the future give users ability to add new elements?
@@ -37,6 +40,7 @@ internal static class CustomHud
         new Element(CustomBars.StaminaBar.objectName, Groups.HudRoot, CustomBars.StaminaBar.objectName, "Stamina Bar"),
         new Element(CustomBars.EitrBar.objectName, Groups.HudRoot, CustomBars.EitrBar.objectName, "Eitr Bar"),
         new Element(CustomBars.AdrenalineBar.objectName, Groups.HudRoot, CustomBars.AdrenalineBar.objectName, "Adrenaline Bar"),
+        new Element(CustomBars.InventoryCapacityBar.objectName, Groups.HudRoot, CustomBars.InventoryCapacityBar.objectName, "Inventory Capacity"),
         new Element("QuickSlots", Groups.HudRoot, "QuickSlotsHotkeyBar", "QuickSlots"),
         new Element("BossHud", Groups.HudRoot, "EnemyHud/HudRoot/HudBaseBoss", "Boss Health Bar")
         //new Element("QuickSlotsHotkeyBar", Groups.HudRoot, "healthpanel/Health/QuickSlotsHotkeyBar", "QuickSlotsHotkey"),
@@ -52,6 +56,7 @@ internal static class CustomHud
             hudRoot = hud.transform.Find("hudroot");
             invRoot = InventoryGui.instance.transform.Find("root"); // Issue, this element is hidden when inventory is closed
             baseRoot = MessageHud.instance.transform; // This layer will be projected over other UI elements
+            CreateGrid();
 
             roots[Groups.HudRoot] = hudRoot;
             roots[Groups.Inventory] = invRoot;
@@ -80,24 +85,17 @@ internal static class CustomHud
                 }
             }
 
-            if (elements.Count < supportedElements.Length)
-            {
-                foreach (Element e in supportedElements)
-                {
-                    // Element does not exist in users uiData, add it.
-                    if (!elements.Exists(he => he.Name == e.Name))
-                    {
-                        Helpers.DebugLine($"Adding to elements: {e.Name} with path: {e.LocationPath}");
-                        elements.Add(new HudElement(e.Name, e.DisplayName, e.Group, e.LocationPath, Vector2.zero));
+            HudElement capacity = elements.Find(e => e.Name == CustomBars.InventoryCapacityBar.objectName);
+            if (capacity != null)
+                CustomBars.InventoryCapacityBar.CheckSavedPosition(capacity.Position);
 
-                        if (elements.Count == supportedElements.Length) break;
-                    }
-                }
-            }
-            else if (elements.Count > supportedElements.Length)
+            foreach (Element e in supportedElements)
             {
-                // We have more elements than supported? Are there duplicates, how?
-                Helpers.DebugLine($"Seems that your UI might be corrupted!", true, true);
+                if (!elements.Exists(he => he.Name == e.Name))
+                {
+                    Helpers.DebugLine($"Adding to elements: {e.Name} with path: {e.LocationPath}");
+                    elements.Add(new HudElement(e.Name, e.DisplayName, e.Group, e.LocationPath, Vector2.zero));
+                }
             }
 
             CreateTemplates();
@@ -113,8 +111,8 @@ internal static class CustomHud
         try
         {
             // Before saving, check if unset elements -> no need to save them.
-            elements.RemoveAll(e => e.Position == Vector2.zero);
-            byte[] bytes = elements.Serialize();
+            List<HudElement> savedElements = elements.FindAll(e => e.Position != Vector2.zero);
+            byte[] bytes = savedElements.Serialize();
             Helpers.DebugLine($"uiData bytes: {bytes.Length}");
             string base64String = Convert.ToBase64String(bytes);
             Main.uiData.Value = base64String;
@@ -127,12 +125,18 @@ internal static class CustomHud
 
     public static void ShowTemplates(bool show, int activeLayer)
     {
+        if (grid != null) grid.SetActive(show);
         // Try to find reason on using this?
         //roots.TryGetValue((Groups)activeLayer, out Transform activeTemplate);
 
         foreach (HudElement e in elements)
         {
-            if ((Groups)activeLayer == e.Group)
+            RectTransform original = LocateRectTransform(e.Group, e.Path);
+            bool customBar = e.Name == CustomBars.InventoryCapacityBar.objectName ||
+                e.Name == CustomBars.HealthBar.objectName || e.Name == CustomBars.FoodBar.objectName ||
+                e.Name == CustomBars.StaminaBar.objectName || e.Name == CustomBars.EitrBar.objectName ||
+                e.Name == CustomBars.AdrenalineBar.objectName;
+            if ((Groups)activeLayer == e.Group && (!customBar || (original != null && original.gameObject.activeSelf)))
             {
                 RectTransform rt = LocateTemplateRect(e.Name);
                 if (rt)
@@ -208,7 +212,7 @@ internal static class CustomHud
             RectTransform rt = LocateRectTransform(e.Group, e.Path); // Original object
             RectTransform tt = LocateTemplateRect(e.Name); // Your generated template
             //Helpers.DebugLine($"{rt} {rt.anchorMin} {e.GetPosition()}");
-            if (rt)
+            if (rt && tt)
             {
                 // Add special handling for BossHud
                 if (e.Name == "BossHud")
@@ -252,11 +256,14 @@ internal static class CustomHud
                 else
                 {
                     rt.anchoredPosition = e.Position;
-                    tt.anchoredPosition = e.Position; //rt.anchoredPosition;
+                    if (!IsHint(e.Name)) tt.anchoredPosition = e.Position;
                 }
 
                 rt.localScale = new Vector3(e.Scale * e.XDimensions, e.Scale * e.YDimensions);
-                tt.localScale = rt.localScale;
+                if (IsHint(e.Name))
+                    RefreshHintTemplates();
+                else
+                    tt.localScale = rt.localScale;
             }
         }
         catch
@@ -294,15 +301,8 @@ internal static class CustomHud
 
     public static RectTransform LocateTemplateRect(string name)
     {
-        try
-        {
-            return baseRoot.Find($"{name}{templateSuffix}").GetComponent<RectTransform>();
-        }
-        catch
-        {
-            Helpers.DebugLine($"Unable to find template for {name}", true, true);
-            return null;
-        }
+        Transform template = baseRoot != null ? baseRoot.Find($"{name}{templateSuffix}") : null;
+        return template != null ? template.GetComponent<RectTransform>() : null;
     }
 
     public static void PositionTemplates()
@@ -312,45 +312,50 @@ internal static class CustomHud
 
     private static void CreateTemplates()
     {
-        List<HudElement> unusedElements = new List<HudElement>();
         foreach (HudElement e in elements)
         {
             try
             {
                 RectTransform rt = LocateRectTransform(e.Group, e.Path);
-                if (e.Position == Vector2.zero)
-                {
-                    if (e.Group == Groups.Inventory)
-                    {
-                        e.Position = rt.anchoredPosition;
-                        // This elements depend on anchors, set these
-                        e.AnchorMin = rt.anchorMin;
-                        e.AnchorMax = rt.anchorMax;
-                    }
-                    else
-                    {
-                        e.Position = rt.anchoredPosition;
-                    }
-                }
-
-                AddTemplateToHud(e, rt);
+                if (rt != null) CreateTemplate(e, rt);
             }
-            catch
+            catch (Exception ex)
             {
-                unusedElements.Add(e);
+                Main.log.LogWarning($"Cannot create HUD editor template for {e.Name}: {ex.Message}");
             }
         }
+    }
 
-        // Remove unused elements from main ElementList
-        if (unusedElements.Count > 0)
+    private static void CreateTemplate(HudElement element, RectTransform rt)
+    {
+        if (element.Position == Vector2.zero)
         {
-            Helpers.DebugLine($"Removing {unusedElements.Count} unused elements.");
-            foreach (HudElement e in unusedElements)
+            element.Position = rt.anchoredPosition;
+            if (element.Group == Groups.Inventory)
             {
-                Helpers.DebugLine($"Remove {e.DisplayName} as not used.");
-                elements.Remove(e);
+                element.AnchorMin = rt.anchorMin;
+                element.AnchorMax = rt.anchorMax;
             }
         }
+        AddTemplateToHud(element, rt);
+    }
+
+    public static void RefreshElement(string name, bool editing, int activeLayer)
+    {
+        if (elements == null) return;
+        HudElement element = elements.Find(e => e.Name == name);
+        if (element == null) return;
+        RectTransform original = LocateRectTransform(element.Group, element.Path);
+        if (original == null) return;
+        RectTransform template = LocateTemplateRect(name);
+        if (template == null)
+        {
+            CreateTemplate(element, original);
+            template = LocateTemplateRect(name);
+        }
+        PositionTemplate(element);
+        if (template != null)
+            template.gameObject.SetActive(editing && element.Group == (Groups)activeLayer && original.gameObject.activeSelf);
     }
 
     private static void AddTemplateToHud(HudElement element, RectTransform rt)
@@ -381,6 +386,158 @@ internal static class CustomHud
         templateRT.anchoredPosition = rt.anchoredPosition;
         templateRT.position = rt.position;
         templateRT.localEulerAngles = rt.localEulerAngles;
+        if (element.Name == "BuildHints" || element.Name == "CombatHints")
+        {
+            templateRT.anchorMin = templateRT.anchorMax = new Vector2(0.5f, 0.5f);
+            templateRT.pivot = new Vector2(0.5f, 0.5f);
+        }
         t.enableAutoSizing = true;
+    }
+
+    private static bool IsHint(string name) => name == "BuildHints" || name == "CombatHints";
+
+    public static void RefreshHintTemplates()
+    {
+        if (!(baseRoot is RectTransform canvas)) return;
+        RectTransform build = LocateRectTransform(Groups.HudRoot, "KeyHints/BuildHints");
+        RectTransform combat = LocateRectTransform(Groups.HudRoot, "KeyHints/CombatHints");
+        RectTransform buildTemplate = LocateTemplateRect("BuildHints");
+        RectTransform combatTemplate = LocateTemplateRect("CombatHints");
+        if (build == null || combat == null || buildTemplate == null || combatTemplate == null) return;
+
+        bool haveBuild = TryGetHintBounds(build, canvas, out Rect buildBounds);
+        bool haveCombat = TryGetHintBounds(combat, canvas, out Rect combatBounds);
+        if (!haveBuild && !haveCombat)
+        {
+            if (!hintBoundsWarning)
+                Main.log.LogWarning("Cannot measure HUD hint rows; placing editor handles near the bottom right.");
+            hintBoundsWarning = true;
+            Rect screen = canvas.rect;
+            combatBounds = new Rect(screen.xMax - 420f, screen.yMin + 16f, 420f, 40f);
+            combatBounds.position += (Vector2)canvas.InverseTransformVector(
+                combat.parent.TransformVector(combat.anchoredPosition));
+            haveCombat = true;
+        }
+        else
+            hintBoundsWarning = false;
+        if (!haveBuild && haveCombat)
+        {
+            buildBounds = combatBounds;
+            buildBounds.position += (Vector2)canvas.InverseTransformVector(build.position - combat.position);
+        }
+        if (!haveCombat && haveBuild)
+        {
+            combatBounds = buildBounds;
+            combatBounds.position += (Vector2)canvas.InverseTransformVector(combat.position - build.position);
+        }
+
+        SetHintTemplateBounds(buildTemplate, canvas, buildBounds);
+        SetHintTemplateBounds(combatTemplate, canvas, combatBounds);
+    }
+
+    private static bool TryGetHintBounds(RectTransform root, RectTransform canvas, out Rect bounds)
+    {
+        bounds = default;
+        Transform branch = root.Find(ZInput.IsGamepadActive() ? "Gamepad" : "Keyboard");
+        if (branch == null) branch = root;
+        bool visibleOnly = branch.gameObject.activeInHierarchy;
+        bool found = false;
+        foreach (Graphic graphic in branch.GetComponentsInChildren<Graphic>(true))
+        {
+            if (!graphic.enabled || !graphic.gameObject.activeSelf ||
+                (visibleOnly && !graphic.gameObject.activeInHierarchy)) continue;
+            graphic.rectTransform.GetWorldCorners(hintCorners);
+            Vector3 min = canvas.InverseTransformPoint(hintCorners[0]);
+            Vector3 max = canvas.InverseTransformPoint(hintCorners[2]);
+            Rect item = Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y),
+                Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y));
+            if (item.width < 1f || item.height < 1f ||
+                item.width > canvas.rect.width * 0.9f || item.height > canvas.rect.height * 0.25f) continue;
+            if (!found)
+            {
+                bounds = item;
+                found = true;
+            }
+            else
+            {
+                bounds = Rect.MinMaxRect(Mathf.Min(bounds.xMin, item.xMin), Mathf.Min(bounds.yMin, item.yMin),
+                    Mathf.Max(bounds.xMax, item.xMax), Mathf.Max(bounds.yMax, item.yMax));
+            }
+        }
+        return found;
+    }
+
+    private static void SetHintTemplateBounds(RectTransform template, RectTransform canvas, Rect bounds)
+    {
+        template.localScale = Vector3.one;
+        template.anchoredPosition = bounds.center - canvas.rect.center;
+        template.sizeDelta = new Vector2(Mathf.Max(60f, bounds.width), Mathf.Max(24f, bounds.height));
+    }
+
+    private static void CreateGrid()
+    {
+        Transform existing = baseRoot.Find("BetterUI HUD Edit Grid");
+        if (existing != null)
+            grid = existing.gameObject;
+        else
+        {
+            grid = new GameObject("BetterUI HUD Edit Grid", typeof(RectTransform), typeof(CanvasRenderer), typeof(HudEditGrid));
+            RectTransform rect = grid.GetComponent<RectTransform>();
+            rect.SetParent(baseRoot, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            grid.GetComponent<HudEditGrid>().raycastTarget = false;
+        }
+        grid.transform.SetAsFirstSibling();
+        grid.SetActive(false);
+    }
+}
+
+internal sealed class HudEditGrid : MaskableGraphic
+{
+    private const float Spacing = 50f;
+
+    protected override void OnPopulateMesh(VertexHelper mesh)
+    {
+        mesh.Clear();
+        Rect bounds = rectTransform.rect;
+        Vector2 center = bounds.center;
+        AddLine(mesh, new Rect(center.x - 1.5f, bounds.yMin, 3f, bounds.height), 150);
+        AddLine(mesh, new Rect(bounds.xMin, center.y - 1.5f, bounds.width, 3f), 150);
+
+        for (int step = 1; step * Spacing < bounds.width / 2f; step++)
+        {
+            float width = step % 2 == 0 ? 2f : 1f;
+            byte alpha = step % 2 == 0 ? (byte)100 : (byte)50;
+            float offset = step * Spacing;
+            AddLine(mesh, new Rect(center.x + offset - width / 2f, bounds.yMin, width, bounds.height), alpha);
+            AddLine(mesh, new Rect(center.x - offset - width / 2f, bounds.yMin, width, bounds.height), alpha);
+        }
+        for (int step = 1; step * Spacing < bounds.height / 2f; step++)
+        {
+            float width = step % 2 == 0 ? 2f : 1f;
+            byte alpha = step % 2 == 0 ? (byte)100 : (byte)50;
+            float offset = step * Spacing;
+            AddLine(mesh, new Rect(bounds.xMin, center.y + offset - width / 2f, bounds.width, width), alpha);
+            AddLine(mesh, new Rect(bounds.xMin, center.y - offset - width / 2f, bounds.width, width), alpha);
+        }
+    }
+
+    private static void AddLine(VertexHelper mesh, Rect line, byte alpha)
+    {
+        int first = mesh.currentVertCount;
+        UIVertex vertex = UIVertex.simpleVert;
+        vertex.color = new Color32(255, 255, 255, alpha);
+        vertex.position = new Vector3(line.xMin, line.yMin);
+        mesh.AddVert(vertex);
+        vertex.position = new Vector3(line.xMin, line.yMax);
+        mesh.AddVert(vertex);
+        vertex.position = new Vector3(line.xMax, line.yMax);
+        mesh.AddVert(vertex);
+        vertex.position = new Vector3(line.xMax, line.yMin);
+        mesh.AddVert(vertex);
+        mesh.AddTriangle(first, first + 1, first + 2);
+        mesh.AddTriangle(first + 2, first + 3, first);
     }
 }
