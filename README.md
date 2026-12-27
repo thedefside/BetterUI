@@ -11,6 +11,10 @@ Community contributions are welcome! Submit issues and pull requests on [GitHub]
 
 The death recap shows the cause above two columns: killing-blow damage and total deaths on the left, and maximum health and stamina, armor, days survived, and active foods on the right. It waits for the Respawn button or controller A; set `showDeathRecap` to `false` to use the normal death screen.
 
+Version 2.7 adds map coordinates, container contents, a minimap clock and compass, character editing and RGB hair controls, and movable inventory-capacity bars. Each feature can be configured independently. The weight and slot bars are enabled by default and can be toggled without logging out.
+
+Existing player HUD settings move into the `1 - Player HUD` section. A previously disabled chest hover setting remains disabled; otherwise container contents are enabled by default.
+
 ## Where to download 
 [Thunderstore](https://valheim.thunderstore.io/package/thedefside/BetterUI_Reforged/)  _*suggesting to use their mod manager for an quick & easy install_ ([r2modman](https://valheim.thunderstore.io/package/ebkr/r2modman/))
 

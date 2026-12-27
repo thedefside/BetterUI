@@ -1,4 +1,16 @@
 # Changelog
+#### 2.7.0
+- Player HUD: add compass that shows direction as well as nearby players and map markers. Based on Aedenthorn's Compass mod.
+- Player HUD: Add World day and time to the minimap
+- Player HUD: and inventory weight and slot capacity bars with independent fullness colors
+- Hover: display container contents instead of just slots. Based on Aedenthorn's Show Container Contents mod.
+- Character Edit: Add edit button to the player selection screen. Based on Aedenthorn's CharacterEditButton mod.
+- Character Edit: replace Hair Tone and blondness sliders with Red, Blue, Green, and Brightness sliders to allow a greater color range.
+- HUD Edit: Fix the size of the Build Hints and Combat hints windows so that they do not take up the whole screen
+- HUD edit: Add a center-aligned grid for better alignment.
+- Map: show player and cursor map coordinates on the large map. Based on Aedenthorn's Map Coordinates Display mod.
+- Settings: fix settings that did not apply until after a restart to apply immediately
+
 #### 2.6.1
 - Arrange the death recap in two columns and show maximum stamina, armor, and total deaths.
 - Display enemy stars as yellow symbols and remove the world day from the recap.

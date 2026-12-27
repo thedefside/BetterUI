@@ -31,7 +31,11 @@ Community contributions are welcome! Submit issues and pull requests on [GitHub]
 
 #### Customizable Player HUD
  - Makes player HUD elements movemable
+ - Shows a center-aligned grid while editing
  - Custom Health, Food, Stamina, Eitr, and Adrenaline bars that can be rotated and resized
+ - Movable weight and thinner, equal-width inventory-slot bars, with rounded weight values and independent fullness colors; toggle `showInventoryCapacityBar` live and choose the icon side with `inventoryBarIconSide`
+ - Show the world day and time below the minimap by default, or above it, with 12-hour or 24-hour time
+ - Show a compass with nearby map markers and players sharing their position
  - Adjust text sizes
 
 <img width="600" src="https://i.imgur.com/PSIWiLy.jpeg">
@@ -56,7 +60,7 @@ Community contributions are welcome! Submit issues and pull requests on [GitHub]
 
 #### Custom Hover Text
  - Fermentor, Cooking Stations, Bee hive, and plants shows either time remaining or % complete
- - Chests can show % filled, filled/total, or just filled
+ - Containers show their contents and occupied slots; disable with `showContainerContents`
 
 <img width="600" src="https://i.imgur.com/5Zmbq5V.jpeg">
 
@@ -75,6 +79,14 @@ Community contributions are welcome! Submit issues and pull requests on [GitHub]
 
 #### Custom Map
  - Change map pin size
+ - Show player and cursor coordinates on the large map in X, Z, Y order. X is east/west, Z is north/south, and Y is player height or cursor terrain elevation.
+
+#### Character appearance
+ - Edit an existing character from the character selection screen
+ - Use RGB and brightness sliders for hair and beard color during creation, editing, and barber customization
+ - Disable character editing or RGB controls independently in the `13 - Character Edit` section
+
+Existing player HUD settings move to `1 - Player HUD`. If chest hover text was disabled, container contents remain disabled after updating.
 
 ## Installation
 
@@ -97,7 +109,7 @@ __How can I see the Epic Loot info when I hover over an item in my iventory?__
  - In the config file, set `showCustomTooltips = false`
 
 __When I use the config manager to change the config values, nothing happens. Why not?__
- - Some config values are not loaded in real time. You must log out and log back in to see the changes.
+ - Most settings update immediately. If a setting does not take effect, log out and log back in to reload it.
 
 __Can I hide the Yellow XP Bar at the bottom of the screen?__
  - Yes you can. Check config for `showCharacterXPBar` and set it to `false`

@@ -11,6 +11,7 @@ public static class XPBar
     private static readonly float maxValue = 1f;
     private static Color barColor = Color.yellow;
     private static GuiBar _xp_bar = null;
+    private static Hud _owner = null;
 
     public static void UpdateLevelProgressPercentage()
     {
@@ -22,10 +23,14 @@ public static class XPBar
 
     public static void Create(Hud __instance)
     {
-        // we've obviously already done this before if it's not null
-        if (_xp_bar != null)
+        if (_xp_bar != null && _owner == __instance)
         {
             return;
+        }
+
+        if (_xp_bar != null)
+        {
+            UnityEngine.Object.Destroy(_xp_bar.gameObject);
         }
 
         Transform hudroot = Utils.FindChild(__instance.gameObject.transform, "hudroot");
@@ -61,6 +66,21 @@ public static class XPBar
         // Render the XP Bar 
         xp_bar.gameObject.SetActive(true);
         _xp_bar = xp_bar;
+        _owner = __instance;
+        UpdateLevelProgressPercentage();
+    }
+
+    public static void SetVisible(Hud hud, bool visible)
+    {
+        if (visible)
+        {
+            Create(hud);
+        }
+
+        if (_xp_bar != null && _owner == hud && _xp_bar.gameObject.activeSelf != visible)
+        {
+            _xp_bar.gameObject.SetActive(visible);
+        }
     }
 
     public static void UpdatePosition()
@@ -89,6 +109,11 @@ public static class XP
     public static int level;
     public static float LevelProgressPercentage;
 
+    public static void Invalidate()
+    {
+        RPG_Player = null;
+    }
+
     public static void Awake(Player player)
     {
         if (player == null)
@@ -107,6 +132,11 @@ public static class XP
 
     public static void RaiseXP()
     {
+        if (!Main.showCharacterXP.Value || RPG_Player == null || RPG_Player != Player.m_localPlayer)
+        {
+            return;
+        }
+
         UpdatePlayerXP(); // TODO: Is it necessary to update all skills XP? As we could pass what skill got more xp and only calculate it?
         xp_accumulator = (float)(xp_current - xp_used);
         UpdateLevelProgressPercentage(); // updates private level percentage
