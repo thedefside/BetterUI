@@ -32,16 +32,24 @@ namespace BetterUI.GameClasses
         private static TMP_Text? dayTimeText;
         private static TMP_Text? dayTimeClock;
         private static RectTransform? dayTimePanel;
-        private static string? lastDayTimeText;
+        private static (int Day, int Minute, bool Use24Hour, int Language)? clockValue;
+        private static (Matrix4x4 Map, Matrix4x4 Parent, Rect MapRect, Rect ParentRect, bool Below)? clockLayout;
         private static readonly Vector3[] minimapCorners = new Vector3[4];
         private static RectTransform? compassRoot;
         private static GameObject? compassCenter;
         private static readonly List<TMP_Text> compassHeadings = new List<TMP_Text>();
         private static readonly List<RectTransform> compassTicks = new List<RectTransform>();
         private static readonly Dictionary<Minimap.PinData, Image> compassMarkers = new Dictionary<Minimap.PinData, Image>();
-        private static readonly HashSet<Minimap.PinData> visibleCompassMarkers = new HashSet<Minimap.PinData>();
-        private static readonly HashSet<Minimap.PinData> existingCompassPins = new HashSet<Minimap.PinData>();
+        private static readonly List<Minimap.PinData> nearbyCompassPins = new List<Minimap.PinData>();
+        private static readonly HashSet<Minimap.PinData> nearbyCompassPinSet = new HashSet<Minimap.PinData>();
         private static readonly List<Minimap.PinData> removedCompassMarkers = new List<Minimap.PinData>();
+        private static Minimap? compassMinimap;
+        private static float nextCompassScan;
+        private static float lastCompassDirection = float.NaN;
+        private static int lastCompassPinCount;
+        private static bool lastCompassMapMarkers;
+        private static bool lastCompassPlayers;
+        private static bool lastCompassSharedPins;
 
         public static void InvalidateCharacterXP()
         {
@@ -411,42 +419,52 @@ namespace BetterUI.GameClasses
                 dayTimeClock = Object.Instantiate(dayTimeText, dayTimePanel);
                 dayTimeClock.name = "BetterUI Time";
                 dayTimeClock.alignment = TextAlignmentOptions.MidlineRight;
-                lastDayTimeText = null;
+                dayTimeText.gameObject.SetActive(true);
+                dayTimeClock.gameObject.SetActive(true);
+                clockValue = null;
+                clockLayout = null;
             }
 
             if (dayTimePanel == null || !(Minimap.instance.m_smallRoot.transform is RectTransform minimapRect)) return;
             RectTransform rect = dayTimePanel;
             var parent = (RectTransform)rect.parent;
-            minimapRect.GetWorldCorners(minimapCorners);
-            Vector3 bottomLeft = parent.InverseTransformPoint(minimapCorners[0]);
-            Vector3 topRight = parent.InverseTransformPoint(minimapCorners[2]);
-            float scaleY = Mathf.Abs(parent.InverseTransformVector(minimapRect.TransformVector(Vector3.up)).y);
             bool below = Main.dayTimeBelowMinimap.Value;
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.pivot = new Vector2(0.5f, below ? 1f : 0f);
-            rect.sizeDelta = new Vector2(topRight.x - bottomLeft.x, 30f * scaleY);
-            rect.anchoredPosition = new Vector2((bottomLeft.x + topRight.x) * 0.5f - parent.rect.center.x,
-                (below ? bottomLeft.y : topRight.y) - parent.rect.center.y);
-            dayTimeText.fontSize = 16f * scaleY;
-            if (dayTimeClock != null) dayTimeClock.fontSize = 16f * scaleY;
-
-            string time = FormatWorldTime(EnvMan.instance.m_smoothDayFraction, Main.dayTime24Hour.Value);
-            string day = Localization.instance.Localize("$msg_newday", EnvMan.instance.GetCurrentDay().ToString());
-            string display = $"{day}\n{time}";
-            if (display != lastDayTimeText)
+            var layout = (minimapRect.localToWorldMatrix, parent.worldToLocalMatrix, minimapRect.rect, parent.rect, below);
+            if (clockLayout == null || !clockLayout.Value.Equals(layout))
             {
-                dayTimeText.text = day;
-                if (dayTimeClock != null) dayTimeClock.text = time;
-                lastDayTimeText = display;
+                clockLayout = layout;
+                minimapRect.GetWorldCorners(minimapCorners);
+                Vector3 bottomLeft = parent.InverseTransformPoint(minimapCorners[0]);
+                Vector3 topRight = parent.InverseTransformPoint(minimapCorners[2]);
+                float scaleY = Mathf.Abs(parent.InverseTransformVector(minimapRect.TransformVector(Vector3.up)).y);
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+                rect.pivot = new Vector2(0.5f, below ? 1f : 0f);
+                rect.sizeDelta = new Vector2(topRight.x - bottomLeft.x, 30f * scaleY);
+                rect.anchoredPosition = new Vector2((bottomLeft.x + topRight.x) * 0.5f - parent.rect.center.x,
+                    (below ? bottomLeft.y : topRight.y) - parent.rect.center.y);
+                dayTimeText.fontSize = 16f * scaleY;
+                if (dayTimeClock != null) dayTimeClock.fontSize = 16f * scaleY;
             }
-            dayTimeText.gameObject.SetActive(true);
-            if (dayTimeClock != null) dayTimeClock.gameObject.SetActive(true);
-            rect.gameObject.SetActive(true);
+
+            int day = EnvMan.instance.GetCurrentDay();
+            int minute = Mathf.FloorToInt(Mathf.Repeat(EnvMan.instance.m_smoothDayFraction, 1f) * 1440f);
+            bool use24Hour = Main.dayTime24Hour.Value;
+            int language = LocalizationRevision.Value;
+            var value = (day, minute, use24Hour, language);
+            if (clockValue == null || !clockValue.Value.Equals(value))
+            {
+                if (clockValue == null || clockValue.Value.Day != day || clockValue.Value.Language != language)
+                    dayTimeText.text = Localization.instance.Localize("$msg_newday", day.ToString());
+                if (dayTimeClock != null && (clockValue == null || clockValue.Value.Minute != minute || clockValue.Value.Use24Hour != use24Hour))
+                    dayTimeClock.text = FormatWorldTime(minute, use24Hour);
+                clockValue = value;
+            }
+            if (!rect.gameObject.activeSelf)
+                rect.gameObject.SetActive(true);
         }
 
-        private static string FormatWorldTime(float fraction, bool use24Hour)
+        private static string FormatWorldTime(int minutes, bool use24Hour)
         {
-            int minutes = Mathf.FloorToInt(Mathf.Repeat(fraction, 1f) * 1440f);
             int hour = minutes / 60;
             return use24Hour
                 ? $"{hour:00}:{minutes % 60:00}"
@@ -455,9 +473,12 @@ namespace BetterUI.GameClasses
 
         private static void UpdateCompass(Hud hud, Player player)
         {
-            if (!Main.showCompass.Value || player == null || GameCamera.instance == null || Minimap.instance == null)
+            Minimap map = Minimap.instance;
+            if (!Main.showCompass.Value || player == null || GameCamera.instance == null || map == null)
             {
-                if (compassRoot != null) compassRoot.gameObject.SetActive(false);
+                if (compassRoot != null && compassRoot.gameObject.activeSelf)
+                    compassRoot.gameObject.SetActive(false);
+                nextCompassScan = 0f;
                 return;
             }
 
@@ -467,6 +488,8 @@ namespace BetterUI.GameClasses
                 compassHeadings.Clear();
                 compassTicks.Clear();
                 compassMarkers.Clear();
+                compassMinimap = null;
+                lastCompassDirection = float.NaN;
                 var compass = new GameObject("BetterUI Compass", typeof(RectTransform), typeof(RectMask2D));
                 compassRoot = compass.GetComponent<RectTransform>();
                 compassRoot.SetParent(hud.m_rootObject.transform, false);
@@ -511,11 +534,43 @@ namespace BetterUI.GameClasses
                 centerImage.raycastTarget = false;
             }
 
-            compassRoot.gameObject.SetActive(true);
-            if (compassCenter != null) compassCenter.SetActive(Main.compassShowCenter.Value);
+            if (!compassRoot.gameObject.activeSelf)
+                compassRoot.gameObject.SetActive(true);
+            if (compassCenter != null && compassCenter.activeSelf != Main.compassShowCenter.Value)
+                compassCenter.SetActive(Main.compassShowCenter.Value);
             float direction = Main.compassUsePlayerDirection.Value
                 ? player.transform.eulerAngles.y
                 : GameCamera.instance.transform.eulerAngles.y;
+            if (direction != lastCompassDirection)
+            {
+                UpdateCompassScale(direction);
+                lastCompassDirection = direction;
+            }
+
+            Vector3 playerPosition = player.transform.position;
+            bool showMapMarkers = Main.compassShowMapMarkers.Value;
+            bool showPlayers = Main.compassShowPlayers.Value;
+            bool showSharedPins = map.m_sharedMapDataFade > 0f;
+            float now = Time.unscaledTime;
+            if (compassMinimap != map || now >= nextCompassScan || lastCompassPinCount != map.m_pins.Count ||
+                showMapMarkers != lastCompassMapMarkers || showPlayers != lastCompassPlayers ||
+                showSharedPins != lastCompassSharedPins)
+            {
+                RefreshCompassPins(map, playerPosition, showMapMarkers, showPlayers, showSharedPins);
+                compassMinimap = map;
+                nextCompassScan = now + 0.2f;
+                lastCompassPinCount = map.m_pins.Count;
+                lastCompassMapMarkers = showMapMarkers;
+                lastCompassPlayers = showPlayers;
+                lastCompassSharedPins = showSharedPins;
+            }
+
+            foreach (Minimap.PinData pin in nearbyCompassPins)
+                UpdateCompassMarker(pin, playerPosition, direction);
+        }
+
+        private static void UpdateCompassScale(float direction)
+        {
             for (int i = 0; i < compassHeadings.Count; i++)
             {
                 float difference = Mathf.DeltaAngle(direction, i * 45f);
@@ -528,55 +583,74 @@ namespace BetterUI.GameClasses
                 compassTicks[i].gameObject.SetActive(Mathf.Abs(difference) <= 60f);
                 compassTicks[i].anchoredPosition = new Vector2(difference * 5f, i % 2 == 0 ? 35f : 37.5f);
             }
-            visibleCompassMarkers.Clear();
-            existingCompassPins.Clear();
-            foreach (Minimap.PinData pin in Minimap.instance.m_pins)
+        }
+
+        private static void RefreshCompassPins(Minimap map, Vector3 playerPosition, bool showMapMarkers, bool showPlayers, bool showSharedPins)
+        {
+            nearbyCompassPins.Clear();
+            nearbyCompassPinSet.Clear();
+            if (showMapMarkers || showPlayers)
             {
-                existingCompassPins.Add(pin);
-                if (pin.m_icon == null || pin.m_shouldDelete || (pin.m_ownerID != 0 && Minimap.instance.m_sharedMapDataFade <= 0f))
-                    continue;
-                if (pin.m_type == Minimap.PinType.Player ? !Main.compassShowPlayers.Value : !Main.compassShowMapMarkers.Value)
-                    continue;
-                if (pin.m_name == "Silver" || pin.m_name == "Obsidian" || pin.m_name == "Copper" || pin.m_name == "Tin")
-                    continue;
-                Vector3 delta = pin.m_pos - player.transform.position;
-                float distance = new Vector2(delta.x, delta.z).magnitude;
-                if (distance > 100f)
-                    continue;
-                float bearing = Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg;
-                float difference = distance < 0.05f ? 0f : Mathf.DeltaAngle(direction, bearing);
-                if (Mathf.Abs(difference) > 60f)
-                    continue;
-                visibleCompassMarkers.Add(pin);
-                if (!compassMarkers.TryGetValue(pin, out Image marker) || marker == null)
+                foreach (Minimap.PinData pin in map.m_pins)
                 {
-                    var markerObject = new GameObject("BetterUI Compass Marker", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                    marker = markerObject.GetComponent<Image>();
-                    marker.transform.SetParent(compassRoot, false);
-                    marker.rectTransform.anchorMin = marker.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-                    marker.preserveAspect = true;
-                    marker.raycastTarget = false;
-                    compassMarkers[pin] = marker;
+                    Vector3 delta = pin.m_pos - playerPosition;
+                    // Keep a margin beyond the display range while moving between scans.
+                    if (delta.x * delta.x + delta.z * delta.z > 120f * 120f)
+                        continue;
+                    if (pin.m_icon == null || pin.m_shouldDelete || (pin.m_ownerID != 0 && !showSharedPins))
+                        continue;
+                    if (pin.m_type == Minimap.PinType.Player ? !showPlayers : !showMapMarkers)
+                        continue;
+                    if (pin.m_name == "Silver" || pin.m_name == "Obsidian" || pin.m_name == "Copper" || pin.m_name == "Tin")
+                        continue;
+                    if (nearbyCompassPinSet.Add(pin))
+                        nearbyCompassPins.Add(pin);
                 }
-                marker.sprite = pin.m_icon;
-                marker.rectTransform.sizeDelta = Vector2.one * (pin.m_doubleSize ? 40f : 32f);
-                marker.rectTransform.anchoredPosition = new Vector2(difference * 5f, -20f);
-                marker.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 0.65f, distance / 100f);
-                marker.gameObject.SetActive(true);
             }
+
             removedCompassMarkers.Clear();
             foreach (var marker in compassMarkers)
             {
-                if (!existingCompassPins.Contains(marker.Key))
+                if (!nearbyCompassPinSet.Contains(marker.Key))
                     removedCompassMarkers.Add(marker.Key);
-                else if (marker.Value != null && !visibleCompassMarkers.Contains(marker.Key))
-                    marker.Value.gameObject.SetActive(false);
             }
             foreach (Minimap.PinData pin in removedCompassMarkers)
             {
                 if (compassMarkers[pin] != null) Object.Destroy(compassMarkers[pin].gameObject);
                 compassMarkers.Remove(pin);
             }
+        }
+
+        private static void UpdateCompassMarker(Minimap.PinData pin, Vector3 playerPosition, float direction)
+        {
+            Vector3 delta = pin.m_pos - playerPosition;
+            float squareDistance = delta.x * delta.x + delta.z * delta.z;
+            float difference = squareDistance < 0.05f * 0.05f ? 0f :
+                Mathf.DeltaAngle(direction, Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg);
+            compassMarkers.TryGetValue(pin, out Image marker);
+            if (squareDistance > 100f * 100f || Mathf.Abs(difference) > 60f || pin.m_shouldDelete || pin.m_icon == null)
+            {
+                if (marker != null && marker.gameObject.activeSelf)
+                    marker.gameObject.SetActive(false);
+                return;
+            }
+            if (marker == null)
+            {
+                var markerObject = new GameObject("BetterUI Compass Marker", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                marker = markerObject.GetComponent<Image>();
+                marker.transform.SetParent(compassRoot, false);
+                marker.rectTransform.anchorMin = marker.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                marker.preserveAspect = true;
+                marker.raycastTarget = false;
+                compassMarkers[pin] = marker;
+            }
+            marker.sprite = pin.m_icon;
+            RectTransform markerRect = marker.rectTransform;
+            markerRect.sizeDelta = Vector2.one * (pin.m_doubleSize ? 40f : 32f);
+            markerRect.anchoredPosition = new Vector2(difference * 5f, -20f);
+            markerRect.localScale = Vector3.one * Mathf.Lerp(1f, 0.65f, Mathf.Sqrt(squareDistance) / 100f);
+            if (!marker.gameObject.activeSelf)
+                marker.gameObject.SetActive(true);
         }
 
         [HarmonyPostfix]

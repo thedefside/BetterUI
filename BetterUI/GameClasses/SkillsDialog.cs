@@ -1,6 +1,5 @@
 ﻿using HarmonyLib;
 using TMPro;
-using UnityEngine.UI;
 
 namespace BetterUI.GameClasses
 {
@@ -40,6 +39,10 @@ namespace BetterUI.GameClasses
             if (Main.customSkillUI.Value)
             {
                 Patches.SkillUI.UpdateDialog(__instance, player);
+            }
+            else
+            {
+                Patches.SkillUI.RestoreRows(__instance);
             }
         }
     }

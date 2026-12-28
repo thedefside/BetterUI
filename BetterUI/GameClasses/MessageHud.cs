@@ -128,6 +128,11 @@ internal static class TopLeftNotifications
             incoming = entry;
         if (incoming == null)
             return;
+        if (queue.Count == 1)
+        {
+            pendingKeys.Add(incoming, key);
+            return;
+        }
 
         object? match = null;
         object? staleProgress = null;

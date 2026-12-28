@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
+using System.Runtime.CompilerServices;
 
 namespace BetterUI.Patches;
 
@@ -10,7 +10,6 @@ class XPNotification
 {
     public static void Show(Skills.Skill skill, float factor)
     {
-        //BetterUI.Main.log.LogInfo($"skill level: {skill.m_level}");
         if (skill.m_level >= 100) return;
 
         if (Main.skipRunningSkillNotifications.Value && skill.m_info.m_skill == Skills.SkillType.Run)
@@ -27,76 +26,115 @@ class XPNotification
             notif_str += $" (+{skill.m_info.m_increseStep * factor})\n[{acc}/{max}]";
         }
 
-        string str = Localization.instance.Localize(notif_str);
+        // ShowMessage localizes the whole notice before it queues it.
         GameClasses.TopLeftNotifications.ShowSkillProgress(
-            skill.m_info.m_skill, $"<size={Main.notificationTextSizeXP.Value}>{str}</size>");
+            skill.m_info.m_skill, $"<size={Main.notificationTextSizeXP.Value}>{notif_str}</size>");
     }
 }
 
 class SkillUI
 {
-    private static readonly float paddingFix = 0.15f;
+    private const float Padding = 0.15f;
+
+    private sealed class Row
+    {
+        public readonly TMP_Text Name;
+        public readonly TMP_Text Level;
+        public readonly TMP_Text Bonus;
+        public readonly GuiBar Progress;
+        public readonly GameObject Total;
+        public readonly GameObject Current;
+        public readonly RectTransform ProgressRoot;
+        public readonly Vector2 Size;
+        public readonly Vector2 Position;
+        public readonly Vector2 LevelPosition;
+        public readonly float NameSize;
+        public readonly bool TotalVisible;
+        public readonly bool CurrentVisible;
+
+        public Row(GameObject element)
+        {
+            Transform root = element.transform;
+            Name = Utils.FindChild(root, "name").GetComponent<TMP_Text>();
+            Level = Utils.FindChild(root, "leveltext").GetComponent<TMP_Text>();
+            Bonus = Utils.FindChild(root, "bonustext").GetComponent<TMP_Text>();
+            Progress = Utils.FindChild(root, "levelbar").GetComponent<GuiBar>();
+            Total = Utils.FindChild(root, "levelbar_total").gameObject;
+            Current = Utils.FindChild(root, "currentlevel").gameObject;
+            ProgressRoot = (RectTransform)Progress.m_bar.parent;
+            Size = ProgressRoot.sizeDelta;
+            Position = ProgressRoot.anchoredPosition;
+            LevelPosition = Level.rectTransform.anchoredPosition;
+            NameSize = Name.fontSize;
+            TotalVisible = Total.activeSelf;
+            CurrentVisible = Current.activeSelf;
+        }
+
+        public void Restore()
+        {
+            Name.fontSize = NameSize;
+            ProgressRoot.sizeDelta = Size;
+            ProgressRoot.anchoredPosition = Position;
+            Level.rectTransform.anchoredPosition = LevelPosition;
+            Total.SetActive(TotalVisible);
+            Current.SetActive(CurrentVisible);
+        }
+    }
+
+    private static readonly ConditionalWeakTable<GameObject, Row> rows = new();
+
+    public static void RestoreRows(SkillsDialog dialog)
+    {
+        foreach (GameObject element in dialog.m_elements)
+        {
+            if (!rows.TryGetValue(element, out Row row))
+                continue;
+            row.Restore();
+            rows.Remove(element);
+        }
+    }
 
     public static void UpdateDialog(SkillsDialog dialog, Player player)
     {
-        foreach (GameObject obj in dialog.m_elements)
-        {
-            UnityEngine.Object.Destroy(obj);
-        }
-
-        dialog.m_elements.Clear();
-        List<Skills.Skill> skillList = player.GetSkills().GetSkillList();
-        for (int i = 0; i < skillList.Count; ++i)
+        Skills skills = player.GetSkills();
+        List<Skills.Skill> skillList = skills.GetSkillList();
+        int count = Math.Min(skillList.Count, dialog.m_elements.Count);
+        int textSize = Main.skillUITextSize.Value;
+        for (int i = 0; i < count; i++)
         {
             Skills.Skill skill = skillList[i];
-            float acc = (float)Math.Round(skill.m_accumulator * 100f) / 100f;
-            GameObject gameObject = UnityEngine.Object.Instantiate<GameObject>(dialog.m_elementPrefab, Vector3.zero, Quaternion.identity, dialog.m_listRoot);
+            GameObject element = dialog.m_elements[i];
+            if (!element.activeSelf)
+                continue;
 
-            gameObject.SetActive(true);
-            (gameObject.transform as RectTransform).anchoredPosition = new Vector2(0f, (float)(-(float)i - paddingFix) * dialog.m_spacing);
-            gameObject.GetComponentInChildren<UITooltip>().m_text = skill.m_info.m_description;
-
-            Utils.FindChild(gameObject.transform, "icon").GetComponent<Image>().sprite = skill.m_info.m_icon;
-            Utils.FindChild(gameObject.transform, "name").GetComponent<TMP_Text>().text = Localization.instance.Localize("$skill_" + skill.m_info.m_skill.ToString().ToLower() + $"\n<size={Main.skillUITextSize.Value - 2}>Lvl: {(int)skill.m_level}</size>");
-            Utils.FindChild(gameObject.transform, "name").GetComponent<TMP_Text>().fontSize = Main.skillUITextSize.Value;
-            float skillLevel = player.GetSkills().GetSkillLevel(skill.m_info.m_skill);
-            Utils.FindChild(gameObject.transform, "leveltext").GetComponent<TMP_Text>().text = $"<size={Main.skillUITextSize.Value - 4}>{acc} ({skill.GetLevelPercentage() * 100f:0.##}%)</size>";
-            TMP_Text component = Utils.FindChild(gameObject.transform, "bonustext").GetComponent<TMP_Text>();
-            bool flag = (double)skillLevel != (double)Mathf.Floor(skill.m_level);
-            component.gameObject.SetActive(false);
-            if (flag)
+            if (!rows.TryGetValue(element, out Row row))
             {
-                component.text = (skillLevel - skill.m_level).ToString("+0");
-                Utils.FindChild(gameObject.transform, "name").GetComponent<TMP_Text>().text += $" <size={Main.skillUITextSize.Value - 2}><color=#00ffffff>{component.text}</color></size>";
+                row = new Row(element);
+                rows.Add(element, row);
             }
 
-            Utils.FindChild(gameObject.transform, "levelbar_total").GetComponent<GuiBar>().gameObject.SetActive(false);
+            // Vanilla owns the rows, navigation, localized names, icons and tooltips.
+            ((RectTransform)element.transform).anchoredPosition = new Vector2(0f, (-i - Padding) * dialog.m_spacing);
+            row.Name.text = $"{row.Name.text}\n<size={textSize - 2}>Lvl: {(int)skill.m_level}</size>";
+            if (row.Bonus.gameObject.activeSelf)
+                row.Name.text += $" <size={textSize - 2}><color=#00ffffff>{row.Bonus.text}</color></size>";
+            row.Name.fontSize = textSize;
+            row.Bonus.gameObject.SetActive(false);
+            row.Total.SetActive(false);
+            row.Current.SetActive(false);
 
-            Utils.FindChild(gameObject.transform, "levelbar").GetComponent<GuiBar>().SetValue(skill.GetLevelPercentage());
-
-            // Alter existing xpBar size to fill currentlevel area as well.
-            RectTransform xpBar = (Utils.FindChild(gameObject.transform, "levelbar").GetComponent<GuiBar>().m_bar.parent as RectTransform);
-            xpBar.sizeDelta = new Vector2(xpBar.sizeDelta.x, xpBar.sizeDelta.y + 4f);
-            xpBar.anchoredPosition = new Vector2(-4f, 0f);
-            RectTransform txt = Utils.FindChild(gameObject.transform, "leveltext").GetComponent<TMP_Text>().rectTransform;
-            txt.anchoredPosition = new Vector2(txt.anchoredPosition.x, txt.anchoredPosition.y + 2f);
-            // Remove currentlevel bar
-            Utils.FindChild(gameObject.transform, "currentlevel").GetComponent<GuiBar>().gameObject.SetActive(false);
-
-            dialog.m_elements.Add(gameObject);
+            float progress = skill.GetLevelPercentage();
+            float xp = (float)Math.Round(skill.m_accumulator * 100f) / 100f;
+            row.Level.text = $"<size={textSize - 4}>{xp} ({progress * 100f:0.##}%)</size>";
+            row.Progress.SetValue(progress);
+            row.ProgressRoot.sizeDelta = row.Size + new Vector2(0f, 4f);
+            row.ProgressRoot.anchoredPosition = new Vector2(-4f, 0f);
+            row.Level.rectTransform.anchoredPosition = row.LevelPosition + new Vector2(0f, 2f);
         }
 
-        float size = Mathf.Max(dialog.m_baseListSize, ((float)skillList.Count + paddingFix) * dialog.m_spacing);
+        float size = Mathf.Max(dialog.m_baseListSize, (count + Padding) * dialog.m_spacing);
         dialog.m_listRoot.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, size);
-
-        // Devs added this, but forgot to render it...
-        dialog.m_totalSkillText.text = string.Concat(new string[]
-        {
-            "<color=#ffa500ff>",
-            player.GetSkills().GetTotalSkill().ToString("0"),
-            "</color><color=#ffffffff> / </color><color=#ffa500ff>",
-            player.GetSkills().GetTotalSkillCap().ToString("0"),
-            "</color>"
-        });
+        dialog.m_totalSkillText.text =
+            $"<color=#ffa500ff>{skills.GetTotalSkill():0}</color><color=#ffffffff> / </color><color=#ffa500ff>{skills.GetTotalSkillCap():0}</color>";
     }
 }

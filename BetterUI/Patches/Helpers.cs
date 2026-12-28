@@ -10,6 +10,16 @@ using UnityEngine;
 
 namespace BetterUI.Patches;
 
+internal static class LocalizationRevision
+{
+    static LocalizationRevision()
+    {
+        Localization.OnLanguageChange += () => Value++;
+    }
+
+    public static int Value { get; private set; }
+}
+
 public static class ObjectSerialize
 {
     public static byte[] Serialize(this object obj)
