@@ -15,6 +15,7 @@ namespace BetterUI.GameClasses
     {
         private static Button? editButton;
         private static TMP_Text? editHintText;
+        private static float nextEditButtonLayout;
         private static PlayerProfile? editingProfile;
         private static PlayerCustomizaton? editingCustomization;
         private static Vector3 initialSkin;
@@ -139,7 +140,14 @@ namespace BetterUI.GameClasses
         {
             if (editButton == null || !editButton.gameObject.activeInHierarchy ||
                 __instance.m_csNewButton == null || __instance.m_csRightButton == null)
+            {
+                nextEditButtonLayout = 0f;
                 return;
+            }
+
+            float now = Time.unscaledTime;
+            if (now < nextEditButtonLayout) return;
+            nextEditButtonLayout = now + 0.05f;
 
             if (editHintText != null && ZInput.instance != null && ZInput.IsGamepadActive())
             {
@@ -153,7 +161,9 @@ namespace BetterUI.GameClasses
             Vector3 current = editRect.TransformPoint(editRect.rect.center);
             Vector3 newCenter = newRect.TransformPoint(newRect.rect.center);
             Vector3 arrowCenter = arrowRect.TransformPoint(arrowRect.rect.center);
-            editRect.position += new Vector3(newCenter.x - current.x, arrowCenter.y - current.y, 0f);
+            Vector3 offset = new Vector3(newCenter.x - current.x, arrowCenter.y - current.y, 0f);
+            if (offset != Vector3.zero)
+                editRect.position += offset;
         }
 
         private static void StartEditing(FejdStartup menu)

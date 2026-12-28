@@ -256,7 +256,6 @@ static class InventoryArmorTooltip
 {
     // Should we just inherit from UITooltip and add our own stuff?
     public static UITooltip tooltip = null;
-    public static TMP_Text m_armor = null;
 
     public static void Awake(InventoryGui ig)
     {
@@ -307,7 +306,6 @@ static class InventoryArmorTooltip
         bkgTooltip.m_topic = $"{DisplayXpLevel()}{Player.m_localPlayer.GetPlayerName()}";
 
         tooltip = bkgTooltip;
-        m_armor = ig.m_armor;
     }
 
 
@@ -321,11 +319,12 @@ static class InventoryArmorTooltip
 
         sb.AppendFormat("\n$item_armor: <color=#ffa500ff>{0}</color>", Convert.ToInt32(player.GetBodyArmor()));
 
-        sb.Append("\n" + new string('\u2500', 10) + "  Buffs  " + new string('\u2500', 10));
-        if (player.GetEquipmentMovementModifier() != 0f)
+        sb.Append("\n──────────  Buffs  ──────────");
+        float movement = player.GetEquipmentMovementModifier();
+        if (movement != 0f)
         {
-            string color = player.GetEquipmentMovementModifier() >= 0 ? "green" : "red";
-            sb.AppendFormat("\nMovement: <color={0}>{1}%</color>", color, player.GetEquipmentMovementModifier() * 100f);
+            string color = movement >= 0 ? "green" : "red";
+            sb.AppendFormat("\nMovement: <color={0}>{1}%</color>", color, movement * 100f);
         }
 
         /*
@@ -447,21 +446,24 @@ static class BetterTooltip
 {
     private static readonly int starsSize = 22;
     private static readonly char arrow = '\u2192';
-    private static StringBuilder _sb;
+    private static readonly StringBuilder _sb = new StringBuilder(256);
     private static ItemDrop.ItemData _item;
     private static bool _crafting;
     private static bool _upgrader;
     private static int _quality;
+    private static ObjectDB? repairDatabase;
+    private static List<Recipe>? repairRecipes;
+    private static int repairRecipeCount;
+    private static float nextRepairLookupReset;
+    private static readonly Dictionary<string, Recipe?> repairRecipeCache = new();
 
     private static void Crafted()
     {
         _sb.AppendFormat("\n$item_crafter: <color=#ffa500ff>{0}</color>", CensorShittyWords.FilterUGC(_item.m_crafterName, UGCType.CharacterName, _item.m_crafterID));
     }
 
-    private static void CustomDamageCalculations(int newLvl, int oldLvl)
+    private static void CustomDamageCalculations(HitData.DamageTypes newItem, HitData.DamageTypes oldItem)
     {
-        HitData.DamageTypes oldItem = _item.GetDamage(oldLvl, Game.m_worldLevel);
-        HitData.DamageTypes newItem = _item.GetDamage(newLvl, Game.m_worldLevel);
         if (newItem.m_damage > oldItem.m_damage)
         {
             _sb.AppendFormat("\n$inventory_damage: <color=#c0c0c0ff>{0}</color> {1} <color=#ffa500ff>{2}</color>", oldItem.m_damage, arrow, newItem.m_damage);
@@ -510,7 +512,7 @@ static class BetterTooltip
 
     private static void Description()
     {
-        _sb.Append(_item.m_shared.m_description + "\n");
+        _sb.Append(_item.m_shared.m_description).Append('\n');
     }
 
     private static void DamageModifiers()
@@ -765,11 +767,30 @@ static class BetterTooltip
 
     private static void RepairStation()
     {
-        Recipe recipe = ObjectDB.instance.GetRecipe(_item);
+        ObjectDB database = ObjectDB.instance;
+        if (database == null) return;
+        List<Recipe> recipes = database.m_recipes;
+        float now = Time.unscaledTime;
+        if (repairDatabase != database || !ReferenceEquals(repairRecipes, recipes) ||
+            repairRecipeCount != recipes.Count || now >= nextRepairLookupReset)
+        {
+            // A short expiry covers mods that replace a recipe in place.
+            repairRecipeCache.Clear();
+            repairDatabase = database;
+            repairRecipes = recipes;
+            repairRecipeCount = recipes.Count;
+            nextRepairLookupReset = now + 0.25f;
+        }
+        string itemName = _item.m_shared.m_name;
+        if (!repairRecipeCache.TryGetValue(itemName, out Recipe? recipe))
+        {
+            recipe = database.GetRecipe(_item);
+            repairRecipeCache[itemName] = recipe;
+        }
         if (recipe != null)
         {
             int minStationLevel = recipe.m_minStationLevel;
-            _sb.AppendFormat("\n$item_repairlevel: <color=#ffa500ff>{0}</color>", minStationLevel.ToString());
+            _sb.Append("\n$item_repairlevel: <color=#ffa500ff>").Append(minStationLevel).Append("</color>");
         }
     }
 
@@ -817,13 +838,15 @@ static class BetterTooltip
             case ItemDrop.ItemData.ItemType.TwoHandedWeaponLeft:
             case ItemDrop.ItemData.ItemType.Torch:
             {
-                if (_item.GetDamage(newQuality, Game.m_worldLevel).GetTotalDamage() > _item.GetDamage(oldQuality, Game.m_worldLevel).GetTotalDamage())
+                HitData.DamageTypes newDamage = _item.GetDamage(newQuality, Game.m_worldLevel);
+                HitData.DamageTypes oldDamage = _item.GetDamage(oldQuality, Game.m_worldLevel);
+                if (newDamage.GetTotalDamage() > oldDamage.GetTotalDamage())
                 {
-                    CustomDamageCalculations(newQuality, oldQuality);
+                    CustomDamageCalculations(newDamage, oldDamage);
                 }
                 else
                 {
-                    _sb.Append(_item.GetDamage(newQuality, Game.m_worldLevel).GetTooltipString(_item.m_shared.m_skillType));
+                    _sb.Append(newDamage.GetTooltipString(_item.m_shared.m_skillType));
                 }
 
                 AttackStats();
@@ -944,18 +967,16 @@ static class BetterTooltip
 
     private static void WieldType()
     {
-        // Appends: \n$item_onehanded or \n$item_twohanded
-        StringBuilder temp = new StringBuilder();
-        ItemDrop.ItemData.AddHandedTip(_item, temp);
-
-        _sb.AppendFormat("<color=#c0c0c0ff>{0}</color>", temp);
+        _sb.Append("<color=#c0c0c0ff>");
+        ItemDrop.ItemData.AddHandedTip(_item, _sb);
+        _sb.Append("</color>");
     }
 
     public static string Create(ItemDrop.ItemData item, int qualityLevel, bool crafting)
     {
         Player localPlayer = Player.m_localPlayer;
 
-        _sb = new StringBuilder(256);
+        _sb.Clear();
         _item = item;
         _quality = qualityLevel;
         _crafting = crafting;

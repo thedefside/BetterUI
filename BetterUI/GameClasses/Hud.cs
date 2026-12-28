@@ -18,6 +18,7 @@ namespace BetterUI.GameClasses
         private static string currentlyDragging = "";
         private static bool isEditing = false;
         private static int activeLayer = 0;
+        private static readonly List<KeyValuePair<string, RectTransform>> editTargets = new();
 
         private static bool enablePlayerHudEditing;
         private static bool hudLayoutLoaded;
@@ -268,22 +269,24 @@ namespace BetterUI.GameClasses
             if (lastMousePos == Vector3.zero) lastMousePos = mousePos;
             if (lastScrollPos == 0f) lastScrollPos = scrollPos;
 
-            // Could we have this list as global? And only update it every render, no need to re-create?
-            List<KeyValuePair<string, RectTransform>> rectList = new List<KeyValuePair<string, RectTransform>>();
+            if (!Helpers.CheckHeldKey(Main.modKeyPrimary.Value))
+            {
+                currentlyDragging = string.Empty;
+                lastMousePos = mousePos;
+                lastScrollPos = scrollPos;
+                return;
+            }
 
-            // Check every element, if found add to rectList that is then later scanned if mouse is on them.
-            // Could we use groups, and then toggle between groups. Ex. activeGroup param.
+            editTargets.Clear();
             foreach (HudElement e in CustomHud.elements)
             {
+                if (e.Group != (Groups)activeLayer) continue;
                 try
                 {
-                    // Get elements only from active layer.
                     RectTransform rt = CustomHud.LocateTemplateRect(e.Name);
-                    // 'rt' will get every template from different layers
-                    // Add only rects from active layer
-                    if (rt && rt.gameObject.activeInHierarchy && e.Group == (Groups)activeLayer)
+                    if (rt && rt.gameObject.activeInHierarchy)
                     {
-                        rectList.Add(new KeyValuePair<string, RectTransform>(e.Name, rt));
+                        editTargets.Add(new KeyValuePair<string, RectTransform>(e.Name, rt));
                     }
                 }
                 catch
@@ -294,10 +297,10 @@ namespace BetterUI.GameClasses
 
             Vector3 mousePositionChange = (mousePos - lastMousePos) / gameScale;
             if (currentlyDragging != string.Empty &&
-                !rectList.Exists(item => item.Key == currentlyDragging))
+                !editTargets.Exists(item => item.Key == currentlyDragging))
                 currentlyDragging = string.Empty;
 
-            if (Helpers.CheckHeldKey(Main.modKeyPrimary.Value) && rectList.Count > 0)
+            if (editTargets.Count > 0)
             {
                 if (currentlyDragging != string.Empty)
                 {
@@ -354,7 +357,7 @@ namespace BetterUI.GameClasses
                 }
                 else
                 {
-                    foreach (KeyValuePair<string, RectTransform> item in rectList)
+                    foreach (KeyValuePair<string, RectTransform> item in editTargets)
                     {
                         if (RectTransformUtility.RectangleContainsScreenPoint(item.Value, mousePos))
                         {
