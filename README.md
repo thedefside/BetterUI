@@ -17,7 +17,7 @@ Existing player HUD settings move into the `1 - Player HUD` section. A previousl
 
 Set `crosshairScale` in `1 - Player HUD` to resize the normal and aiming crosshairs. The default is `1.0`; larger values use a sharper normal crosshair.
 
-The movable follower panel is enabled by default (`showFollowerPanel`). It counts locally loaded followers, shows up to 20 tiles with health bars depending on available screen space, and hides when empty. Pink icons mark Spirit Caller animals; red **P** and blue **N** shields indicate Protection and Northern Vengeance barriers. The panel remains movable in HUD editing mode when empty.
+The movable follower panel is enabled by default (`showFollowerPanel`). It counts locally loaded followers, shows up to 20 tiles with health bars depending on available screen space, and hides when empty. Its top edge stays put while the list grows downward. Pink icons mark Spirit Caller animals; red **P** and blue **N** shields indicate Protection and Northern Vengeance barriers. The panel remains movable in HUD editing mode when empty.
 
 ## Where to download 
 [Thunderstore](https://valheim.thunderstore.io/package/thedefside/BetterUI_Reforged/)  _*suggesting to use their mod manager for an quick & easy install_ ([r2modman](https://valheim.thunderstore.io/package/ebkr/r2modman/))
