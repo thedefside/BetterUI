@@ -16,7 +16,7 @@ Community contributions are welcome! Submit issues and pull requests on [GitHub]
 ## Features
 
 #### Death recap
- - Shows the cause above two columns: killing-blow damage and total deaths on the left, and maximum health and stamina, armor, days survived, and active foods on the right.
+ - Shows the cause above two columns: killing-blow damage and total deaths on the left, and maximum health and stamina, armor, days survived, and active foods on the right. The cause and damage values are emphasized.
  - Waits for the Respawn button (or controller A) before respawning. Disable with `showDeathRecap`.
 
 <img width="600" src="https://i.imgur.com/NnvpNtV.jpeg">
@@ -36,9 +36,16 @@ Community contributions are welcome! Submit issues and pull requests on [GitHub]
  - Movable weight and thinner, equal-width inventory-slot bars, with rounded weight values and independent fullness colors; toggle `showInventoryCapacityBar` live and choose the icon side with `inventoryBarIconSide`
  - Show the world day and time below the minimap by default, or above it, with 12-hour or 24-hour time
  - Show a compass with nearby map markers and players sharing their position
+ - Scale the normal and aiming crosshairs with `crosshairScale` (default `1.0`); the normal crosshair is sharper when enlarged
  - Adjust text sizes
 
 <img width="600" src="https://i.imgur.com/PSIWiLy.jpeg">
+
+#### Follower panel
+ - Show a movable follower panel (`showFollowerPanel`, enabled by default): counts locally loaded followers and displays up to 20 tiles with icons, names, and health bars, depending on available screen space; hides when empty but remains editable
+ - Pink icons identify Spirit Caller animals; red **P** and blue **N** shields mark Protection and Northern Vengeance barriers
+
+<img width="220" src="https://i.imgur.com/vKFur2R.jpeg">
 
 #### Customized Iventory Icons
  - Show item durability colors (green/yellow/orange/red) instead of white

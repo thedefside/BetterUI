@@ -41,6 +41,7 @@ internal static class CustomHud
         new Element(CustomBars.EitrBar.objectName, Groups.HudRoot, CustomBars.EitrBar.objectName, "Eitr Bar"),
         new Element(CustomBars.AdrenalineBar.objectName, Groups.HudRoot, CustomBars.AdrenalineBar.objectName, "Adrenaline Bar"),
         new Element(CustomBars.InventoryCapacityBar.objectName, Groups.HudRoot, CustomBars.InventoryCapacityBar.objectName, "Inventory Capacity"),
+        new Element(FollowerHud.objectName, Groups.HudRoot, FollowerHud.objectName, "Followers"),
         new Element("QuickSlots", Groups.HudRoot, "QuickSlotsHotkeyBar", "QuickSlots"),
         new Element("BossHud", Groups.HudRoot, "EnemyHud/HudRoot/HudBaseBoss", "Boss Health Bar")
         //new Element("QuickSlotsHotkeyBar", Groups.HudRoot, "healthpanel/Health/QuickSlotsHotkeyBar", "QuickSlotsHotkey"),
@@ -135,7 +136,7 @@ internal static class CustomHud
             bool customBar = e.Name == CustomBars.InventoryCapacityBar.objectName ||
                 e.Name == CustomBars.HealthBar.objectName || e.Name == CustomBars.FoodBar.objectName ||
                 e.Name == CustomBars.StaminaBar.objectName || e.Name == CustomBars.EitrBar.objectName ||
-                e.Name == CustomBars.AdrenalineBar.objectName;
+                e.Name == CustomBars.AdrenalineBar.objectName || e.Name == FollowerHud.objectName;
             if ((Groups)activeLayer == e.Group && (!customBar || (original != null && original.gameObject.activeSelf)))
             {
                 RectTransform rt = LocateTemplateRect(e.Name);

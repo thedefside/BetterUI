@@ -21,6 +21,13 @@ namespace BetterUI.GameClasses
 
         private static bool enablePlayerHudEditing;
         private static bool hudLayoutLoaded;
+        private static Vector3 originalCrosshairScale;
+        private static float appliedCrosshairScale;
+        private static bool bowInheritsCrosshairScale;
+        private static Sprite? originalCrosshairSprite;
+        private static Sprite? sharpCrosshairSprite;
+        private static Texture2D? sharpCrosshairTexture;
+        private static bool crosshairSpriteAttempted;
         private static float nextHintTemplateUpdate;
         private static TMP_Text? dayTimeText;
         private static TMP_Text? dayTimeClock;
@@ -51,6 +58,12 @@ namespace BetterUI.GameClasses
             isEditing = false;
             currentlyDragging = "";
             _player = null;
+            originalCrosshairScale = __instance.m_crosshair.transform.localScale;
+            bowInheritsCrosshairScale = __instance.m_crosshairBow.transform.IsChildOf(__instance.m_crosshair.transform);
+            originalCrosshairSprite = __instance.m_crosshair.sprite;
+            crosshairSpriteAttempted = false;
+            appliedCrosshairScale = 0f;
+            UpdateCrosshairScale(__instance);
 
             // Load custom elements, before getting positions
             if (Main.showCharacterXP.Value && Main.showCharacterXpBar.Value)
@@ -60,6 +73,7 @@ namespace BetterUI.GameClasses
 
             CustomBars.BeginHud(__instance);
             CustomBars.Sync(__instance, false, false, activeLayer);
+            FollowerHud.BeginHud(__instance);
 
             if (enablePlayerHudEditing)
             {
@@ -73,11 +87,98 @@ namespace BetterUI.GameClasses
 
         }
 
+        private static void UpdateCrosshairScale(Hud hud)
+        {
+            float scale = Mathf.Max(Main.crosshairScale.Value, 0.1f);
+            if (scale != appliedCrosshairScale)
+            {
+                hud.m_crosshair.transform.localScale = originalCrosshairScale * scale;
+                UpdateCrosshairSprite(hud.m_crosshair, scale);
+                appliedCrosshairScale = scale;
+            }
+        }
+
+        private static void UpdateCrosshairSprite(Image image, float scale)
+        {
+            if (scale <= 1f)
+            {
+                if (sharpCrosshairSprite != null && image.sprite == sharpCrosshairSprite)
+                    image.sprite = originalCrosshairSprite;
+                return;
+            }
+
+            if (!crosshairSpriteAttempted)
+            {
+                crosshairSpriteAttempted = true;
+                if (originalCrosshairSprite == null || originalCrosshairSprite.name != "crosshair"
+                    || originalCrosshairSprite.rect.width != 30f || originalCrosshairSprite.rect.height != 30f)
+                {
+                    Main.log.LogWarning("Cannot sharpen the crosshair: the original sprite is not the expected vanilla crosshair.");
+                    return;
+                }
+
+                const int size = 120;
+                sharpCrosshairTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                sharpCrosshairTexture.filterMode = FilterMode.Bilinear;
+                sharpCrosshairTexture.wrapMode = TextureWrapMode.Clamp;
+                sharpCrosshairTexture.SetPixels32(CreateCrosshairPixels());
+                sharpCrosshairTexture.Apply(false, true);
+                Vector2 pivot = originalCrosshairSprite.pivot / originalCrosshairSprite.rect.size;
+                sharpCrosshairSprite = Sprite.Create(sharpCrosshairTexture, new Rect(0f, 0f, size, size),
+                    pivot, originalCrosshairSprite.pixelsPerUnit * 4f);
+            }
+
+            if (sharpCrosshairSprite != null && image.sprite == originalCrosshairSprite)
+                image.sprite = sharpCrosshairSprite;
+        }
+
+        private static Color32[] CreateCrosshairPixels()
+        {
+            const int size = 120;
+            Color32[] pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    bool centerX = x >= 56 && x < 64;
+                    bool centerY = y >= 56 && y < 64;
+                    bool armX = (x >= 24 && x < 48) || (x >= 72 && x < 96);
+                    bool armY = (y >= 24 && y < 48) || (y >= 72 && y < 96);
+                    pixels[y * size + x] = new Color32(255, 255, 255,
+                        (byte)((centerX && armY) || (centerY && armX) ? 255 : 0));
+                }
+            }
+            return pixels;
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(Hud), "OnDestroy")]
+        private static void OnDestroy(Hud __instance)
+        {
+            FollowerHud.EndHud(__instance);
+            if (sharpCrosshairSprite != null) Object.Destroy(sharpCrosshairSprite);
+            if (sharpCrosshairTexture != null) Object.Destroy(sharpCrosshairTexture);
+            sharpCrosshairSprite = null;
+            sharpCrosshairTexture = null;
+            originalCrosshairSprite = null;
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(Hud), "UpdateCrosshair")]
+        private static void UpdateCrosshair(Hud __instance, float bowDrawPercentage)
+        {
+            if (bowDrawPercentage > 0f && !bowInheritsCrosshairScale)
+            {
+                __instance.m_crosshairBow.transform.localScale *= Mathf.Max(Main.crosshairScale.Value, 0.1f);
+            }
+        }
+
         [HarmonyPostfix]
         [HarmonyPatch(typeof(Hud), "Update")]
         private static void Update(Hud __instance)
         {
             Player localPlayer = Player.m_localPlayer;
+            UpdateCrosshairScale(__instance);
             if (enablePlayerHudEditing != Main.enablePlayerHudEditing.Value)
             {
                 if (!Main.enablePlayerHudEditing.Value && isEditing)
@@ -100,6 +201,7 @@ namespace BetterUI.GameClasses
                 }
             }
             CustomBars.Sync(__instance, enablePlayerHudEditing, isEditing, activeLayer);
+            FollowerHud.Update(__instance, localPlayer, enablePlayerHudEditing && hudLayoutLoaded, isEditing, activeLayer);
             UpdateDayTime(__instance, localPlayer);
             UpdateCompass(__instance, localPlayer);
             if (localPlayer != null)

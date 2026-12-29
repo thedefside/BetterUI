@@ -368,6 +368,7 @@
     <Compile Include="Patches\Compatibility.cs" />
     <Compile Include="Patches\CustomBars.cs" />
     <Compile Include="Patches\CustomHud.cs" />
+    <Compile Include="Patches\FollowerHud.cs" />
     <Compile Include="Patches\Helpers.cs" />
     <Compile Include="Patches\HoverText.cs" />
     <Compile Include="Patches\HudElement.cs" />
