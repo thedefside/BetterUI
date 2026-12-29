@@ -21,7 +21,7 @@ namespace BetterUI
           MODNAME = "BetterUI",
           AUTHOR = "MK",
           GUID = AUTHOR + "_" + MODNAME,
-          VERSION = "2.7.0";
+          VERSION = "2.8.0";
 
         internal static ManualLogSource log;
         internal readonly Harmony harmony;
@@ -42,6 +42,8 @@ namespace BetterUI
         public static ConfigEntry<int> customFoodBarTextSize;
         public static ConfigEntry<bool> showInventoryCapacityBar;
         public static ConfigEntry<InventoryBarIconSide> inventoryBarIconSide;
+        public static ConfigEntry<float> crosshairScale;
+        public static ConfigEntry<bool> showFollowerPanel;
         public static ConfigEntry<bool> showWorldDayTime;
         public static ConfigEntry<bool> dayTimeBelowMinimap;
         public static ConfigEntry<bool> dayTime24Hour;
@@ -145,6 +147,8 @@ namespace BetterUI
             customFoodBarTextSize = Config.Bind(sectionName, nameof(customFoodBarTextSize), 15, "Font size of the duration text of food items in the custom food bar.");
             showInventoryCapacityBar = Config.Bind(sectionName, nameof(showInventoryCapacityBar), true, "Show movable weight and inventory slot bars.");
             inventoryBarIconSide = Config.Bind(sectionName, nameof(inventoryBarIconSide), InventoryBarIconSide.Left, "Place the inventory capacity icon to the left or right of the bars.");
+            crosshairScale = Config.Bind(sectionName, nameof(crosshairScale), 1f, "Scale the normal and aiming crosshairs by this factor. 1 is the original size; the minimum is 0.1.");
+            showFollowerPanel = Config.Bind(sectionName, nameof(showFollowerPanel), true, "Show a movable panel for locally loaded followers, with up to 20 tiles depending on available screen space.");
 
             enablePlayerHudEditing = BindMovedHudSetting(nameof(enablePlayerHudEditing), true, "Enable the ability to edit the player HUD by pressing a hotkey.");
 

@@ -1,4 +1,9 @@
 # Changelog
+#### 2.8.0
+- Player HUD: add `crosshairScale` to resize the normal and aiming crosshairs, with sharper normal crosshair lines when enlarged.
+- Death recap: make the killer and damage values larger and bold.
+- Player HUD: add a movable follower panel with up to 20 tiles, health bars, and Protection/Northern Vengeance barrier indicators. Unnamed Spirit Caller animals receive a display name, and BetterStaves Dead Raiser summons use the skeleton icon.
+
 #### 2.7.0
 - Player HUD: add compass that shows direction as well as nearby players and map markers. Based on Aedenthorn's Compass mod.
 - Player HUD: Add World day and time to the minimap

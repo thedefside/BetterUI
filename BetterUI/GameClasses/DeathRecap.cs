@@ -53,7 +53,7 @@ internal static class DeathRecap
         }
 
         HitData hit = __instance.m_lastHit;
-        string cause = "Killed by: " + GetCause(hit);
+        string cause = "Killed by: " + EmphasizeValue(GetCause(hit));
         var damage = new StringBuilder("Killing blow:\n");
         bool hasDamage = hit != null && AppendDamage(damage, hit.m_damage);
         float worldLevelBonus = hit == null ? 0f : hit.GetTotalDamage() - hit.m_damage.GetTotalDamage();
@@ -61,7 +61,7 @@ internal static class DeathRecap
         {
             if (hasDamage)
                 damage.AppendLine();
-            damage.Append("World level bonus: ").Append(worldLevelBonus.ToString("0.#"));
+            damage.Append("World level bonus: ").Append(EmphasizeValue(worldLevelBonus.ToString("0.#")));
             hasDamage = true;
         }
         if (!hasDamage)
@@ -134,6 +134,11 @@ internal static class DeathRecap
         return $"<color=yellow>{new string('\u2605', stars)}</color> {name}";
     }
 
+    private static string EmphasizeValue(string value)
+    {
+        return $"<size=125%><b>{value}</b></size>";
+    }
+
     private static bool AppendDamage(StringBuilder text, HitData.DamageTypes damage)
     {
         bool any = false;
@@ -143,7 +148,7 @@ internal static class DeathRecap
                 return;
             if (any)
                 text.AppendLine();
-            text.Append(name).Append(": ").Append(value.ToString("0.#"));
+            text.Append(name).Append(": ").Append(EmphasizeValue(value.ToString("0.#")));
             any = true;
         }
 

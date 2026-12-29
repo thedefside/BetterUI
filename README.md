@@ -9,11 +9,15 @@ I'll add slowly new additions to the mod - and fix bugs that users report.
 
 Community contributions are welcome! Submit issues and pull requests on [GitHub](https://github.com/thedefside/BetterUI).
 
-The death recap shows the cause above two columns: killing-blow damage and total deaths on the left, and maximum health and stamina, armor, days survived, and active foods on the right. It waits for the Respawn button or controller A; set `showDeathRecap` to `false` to use the normal death screen.
+The death recap shows the cause above two columns: killing-blow damage and total deaths on the left, and maximum health and stamina, armor, days survived, and active foods on the right. The cause and damage values are emphasized. It waits for the Respawn button or controller A; set `showDeathRecap` to `false` to use the normal death screen.
 
 Version 2.7 adds map coordinates, container contents, a minimap clock and compass, character editing and RGB hair controls, and movable inventory-capacity bars. Each feature can be configured independently. The weight and slot bars are enabled by default and can be toggled without logging out.
 
 Existing player HUD settings move into the `1 - Player HUD` section. A previously disabled chest hover setting remains disabled; otherwise container contents are enabled by default.
+
+Set `crosshairScale` in `1 - Player HUD` to resize the normal and aiming crosshairs. The default is `1.0`; larger values use a sharper normal crosshair.
+
+The movable follower panel is enabled by default (`showFollowerPanel`). It counts locally loaded followers, shows up to 20 tiles with health bars depending on available screen space, and hides when empty. Pink icons mark Spirit Caller animals; red **P** and blue **N** shields indicate Protection and Northern Vengeance barriers. The panel remains movable in HUD editing mode when empty.
 
 ## Where to download 
 [Thunderstore](https://valheim.thunderstore.io/package/thedefside/BetterUI_Reforged/)  _*suggesting to use their mod manager for an quick & easy install_ ([r2modman](https://valheim.thunderstore.io/package/ebkr/r2modman/))
