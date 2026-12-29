@@ -42,7 +42,7 @@ Community contributions are welcome! Submit issues and pull requests on [GitHub]
 <img width="600" src="https://i.imgur.com/PSIWiLy.jpeg">
 
 #### Follower panel
- - Show a movable follower panel (`showFollowerPanel`, enabled by default): counts locally loaded followers and displays up to 20 tiles with icons, names, and health bars, depending on available screen space; hides when empty but remains editable
+ - Show a movable follower panel (`showFollowerPanel`, enabled by default): counts locally loaded followers and displays up to 20 tiles with icons, names, and health bars, depending on available screen space; the top edge stays where you place it and the list grows downward; hides when empty but remains editable
  - Pink icons identify Spirit Caller animals; red **P** and blue **N** shields mark Protection and Northern Vengeance barriers
 
 <img width="220" src="https://i.imgur.com/vKFur2R.jpeg">

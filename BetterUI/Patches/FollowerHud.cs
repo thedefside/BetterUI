@@ -43,7 +43,7 @@ internal static class FollowerHud
     private static TMP_Text? heading;
     private static float nextRefresh;
     private static float layoutScale = 1f;
-    private static int visibleCapacity = TileLimit;
+    private static float listBottom;
     private static bool lastEnabled;
     private static bool missingHudWarning;
     private static bool ambiguousFollowWarning;
@@ -78,7 +78,8 @@ internal static class FollowerHud
         root = rootObject.GetComponent<RectTransform>();
         root.SetParent(hudRoot, false);
         root.anchorMin = root.anchorMax = new Vector2(1f, 0.5f);
-        root.pivot = new Vector2(1f, 0.5f);
+        // Top pivot keeps the panel's top edge fixed, so the list only grows downward.
+        root.pivot = new Vector2(1f, 1f);
         PositionDefault(hud, hudRoot, root);
         root.sizeDelta = new Vector2(Width, HeaderHeight + TileStep) * layoutScale;
 
@@ -161,7 +162,10 @@ internal static class FollowerHud
         }
 
         followers.Sort(CompareFollowers);
-        int visibleCount = Math.Min(followers.Count, visibleCapacity);
+        // Measured from the current top edge, which the player may have moved or rescaled.
+        int capacity = VisibleTileCapacity(root!.localPosition.y - listBottom,
+            layoutScale * Mathf.Max(0.01f, Mathf.Abs(root.localScale.y)));
+        int visibleCount = Math.Min(followers.Count, capacity);
         SetVisibleCount(visibleCount);
         if (visibleCount == 0) return;
         heading!.text = followers.Count == 1 ? "1 Follower" : $"{followers.Count} Followers";
@@ -297,9 +301,6 @@ internal static class FollowerHud
         float bottom = min.y + 16f;
         float top = max.y - 16f;
         float middle = (min.y + max.y) * 0.5f;
-        if (TryGetVerticalBounds(parent, hud.m_healthPanel, out float healthMin, out float healthMax) &&
-            healthMax < middle && healthMax > bottom)
-            bottom = healthMax + 12f;
         if (TryGetVerticalBounds(parent, hud.m_statusEffectListRoot, out float statusMin, out float statusMax) &&
             statusMin > middle && statusMin < top)
             top = statusMin - 12f;
@@ -309,9 +310,10 @@ internal static class FollowerHud
             top = max.y - 16f;
         }
         layoutScale = DefaultLayoutScale(max.x - min.x, top - bottom);
-        visibleCapacity = VisibleTileCapacity(top - bottom, layoutScale);
+        listBottom = bottom;
+        float referenceHeight = (HeaderHeight + LayoutReferenceTileCount * TileStep) * layoutScale;
         panel.anchoredPosition = new Vector2(max.x - parent.rect.xMax - 20f,
-            (bottom + top) * 0.5f - parent.rect.center.y);
+            (bottom + top + referenceHeight) * 0.5f - parent.rect.center.y);
     }
 
     private static float DefaultLayoutScale(float availableWidth, float availableHeight)

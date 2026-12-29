@@ -1,4 +1,7 @@
 # Changelog
+#### 2.8.1
+- Player HUD: the follower panel now keeps its top edge in place and grows only downward. The number of tiles shown depends on the screen space below the panel, and the health area on the left no longer limits it.
+
 #### 2.8.0
 - Player HUD: add `crosshairScale` to resize the normal and aiming crosshairs, with sharper normal crosshair lines when enlarged.
 - Death recap: make the killer and damage values larger and bold.
