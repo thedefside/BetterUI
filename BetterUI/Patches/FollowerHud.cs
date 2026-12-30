@@ -35,12 +35,15 @@ internal static class FollowerHud
     private static readonly Dictionary<ZDOID, Barrier> barriers = new Dictionary<ZDOID, Barrier>();
     private static readonly Dictionary<string, Sprite> icons = new Dictionary<string, Sprite>();
     private static readonly HashSet<string> missingIcons = new HashSet<string>();
-    private static readonly Tile[] tiles = new Tile[TileLimit];
+    private static readonly Tile?[] tiles = new Tile?[TileLimit];
     private static readonly Vector3[] corners = new Vector3[4];
     private static Hud? currentHud;
     private static RectTransform? root;
-    private static GameObject? content;
+    private static RectTransform? content;
     private static TMP_Text? heading;
+    private static int firstLayoutFrame;
+    private static int visibleTiles;
+    private static int headingCount;
     private static float nextRefresh;
     private static float layoutScale = 1f;
     private static float listBottom;
@@ -54,11 +57,12 @@ internal static class FollowerHud
         if (currentHud != null && currentHud != hud)
             EndHud(currentHud);
         currentHud = hud;
+        // Let the HUD canvas complete a frame before measuring its screen bounds.
+        firstLayoutFrame = Time.frameCount + 2;
         nextRefresh = 0f;
         missingHudWarning = false;
         ambiguousFollowWarning = false;
         missingSceneWarning = false;
-        Create(hud);
     }
 
     private static bool Create(Hud hud)
@@ -83,22 +87,18 @@ internal static class FollowerHud
         PositionDefault(hud, hudRoot, root);
         root.sizeDelta = new Vector2(Width, HeaderHeight + TileStep) * layoutScale;
 
-        var contentRect = CreateRect("Content", root);
-        contentRect.anchorMin = Vector2.zero;
-        contentRect.anchorMax = Vector2.one;
-        contentRect.offsetMin = contentRect.offsetMax = Vector2.zero;
-        content = contentRect.gameObject;
-        heading = CreateText(hud.m_pieceDescription, contentRect, "Heading", 16f);
+        content = CreateRect("Content", root);
+        content.anchorMin = Vector2.zero;
+        content.anchorMax = Vector2.one;
+        content.offsetMin = content.offsetMax = Vector2.zero;
+        heading = CreateText(hud.m_pieceDescription, content, "Heading", 16f);
         heading.fontStyle = FontStyles.Bold;
         heading.alignment = TextAlignmentOptions.MidlineLeft;
         SetRect(heading.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f),
             new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(0f, HeaderHeight));
 
-        for (int i = 0; i < TileLimit; i++)
-            tiles[i] = new Tile(hud.m_pieceDescription, contentRect, i);
-        content.SetActive(false);
-        lastEnabled = Main.showFollowerPanel.Value;
-        rootObject.SetActive(lastEnabled);
+        content.gameObject.SetActive(false);
+        lastEnabled = true;
         return true;
     }
 
@@ -106,14 +106,15 @@ internal static class FollowerHud
     {
         if (currentHud != hud)
             BeginHud(hud);
+        bool enabled = Main.showFollowerPanel.Value;
         if (root == null)
         {
+            if (!enabled || player == null || Time.frameCount < firstLayoutFrame) return;
             if (!Create(hud)) return;
             if (editorReady)
                 CustomHud.RefreshElement(objectName, editing, activeLayer);
         }
 
-        bool enabled = Main.showFollowerPanel.Value;
         if (enabled != lastEnabled)
         {
             root.gameObject.SetActive(enabled);
@@ -168,7 +169,11 @@ internal static class FollowerHud
         int visibleCount = Math.Min(followers.Count, capacity);
         SetVisibleCount(visibleCount);
         if (visibleCount == 0) return;
-        heading!.text = followers.Count == 1 ? "1 Follower" : $"{followers.Count} Followers";
+        if (headingCount != followers.Count)
+        {
+            headingCount = followers.Count;
+            heading!.text = headingCount == 1 ? "1 Follower" : $"{headingCount} Followers";
+        }
         CollectBarriers();
         for (int i = 0; i < visibleCount; i++)
         {
@@ -181,7 +186,7 @@ internal static class FollowerHud
                 if (status.HaveStatusEffect(protectionStatus)) barrier |= Barrier.Protection;
                 if (status.HaveStatusEffect(northernStatus)) barrier |= Barrier.NorthernVengeance;
             }
-            tiles[i].Update(character, barrier);
+            tiles[i]!.Update(character, barrier);
         }
     }
 
@@ -246,13 +251,12 @@ internal static class FollowerHud
             return;
         }
         missingSceneWarning = false;
-        foreach (KeyValuePair<ZDO, ZNetView> entry in ZNetScene.instance.m_instances)
+        var instances = ZNetScene.instance.m_instances;
+        foreach (ZDO zdo in instances.Keys)
         {
-            ZDO zdo = entry.Key;
-            if (zdo == null || entry.Value == null || !entry.Value.IsValid()) continue;
-            int prefab = zdo.GetPrefab();
-            Barrier barrier = GetBarrier(prefab);
-            if (barrier == Barrier.None) continue;
+            Barrier barrier = GetBarrier(zdo.GetPrefab());
+            if (barrier == Barrier.None || !instances.TryGetValue(zdo, out ZNetView view) ||
+                view == null || !view.IsValid()) continue;
             long user = zdo.GetLong(ZDOVars.s_ownerZDOUserId, 0);
             uint id = (uint)zdo.GetLong(ZDOVars.s_ownerZDOId, 0);
             if (user == 0 || id == 0) continue;
@@ -270,10 +274,17 @@ internal static class FollowerHud
 
     private static void SetVisibleCount(int count)
     {
-        if (root == null || content == null) return;
-        content.SetActive(count > 0);
-        for (int i = 0; i < TileLimit; i++)
-            tiles[i].SetActive(i < count);
+        if (count == visibleTiles || root == null || content == null) return;
+        for (int i = count; i < visibleTiles; i++)
+            tiles[i]!.SetActive(false);
+        for (int i = visibleTiles; i < count; i++)
+        {
+            tiles[i] ??= new Tile(currentHud!.m_pieceDescription, content, i);
+            tiles[i]!.SetActive(true);
+        }
+        if ((visibleTiles == 0) != (count == 0))
+            content.gameObject.SetActive(count > 0);
+        visibleTiles = count;
         float height = (HeaderHeight + Math.Max(1, count) * TileStep) * layoutScale;
         if (root.sizeDelta.y != height)
         {
@@ -285,7 +296,6 @@ internal static class FollowerHud
 
     private static void PositionDefault(Hud hud, RectTransform parent, RectTransform panel)
     {
-        Canvas.ForceUpdateCanvases();
         Canvas canvas = parent.GetComponentInParent<Canvas>();
         Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
             ? canvas.worldCamera : null;
@@ -452,6 +462,8 @@ internal static class FollowerHud
         root = null;
         content = null;
         heading = null;
+        visibleTiles = 0;
+        headingCount = 0;
         currentHud = null;
         followers.Clear();
         barriers.Clear();
