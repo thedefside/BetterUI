@@ -178,7 +178,8 @@ public static class XP
     private static void UpdateLevelProgressPercentage()
     {
         LevelProgressPercentage = (float)(xp_current - xp_used) / GetNextLevelRequirement(level);
-        Main.log.LogDebug($"Updated level progress percent to {LevelProgressPercentage}");
+        if (Main.isDebug.Value)
+            Main.log.LogDebug($"Updated level progress percent to {LevelProgressPercentage}");
     }
 
     private static float GetNextLevelRequirement(int lvl)

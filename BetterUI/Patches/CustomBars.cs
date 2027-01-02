@@ -318,8 +318,6 @@ internal class CustomBars
         private static InventoryBarIconSide? positionedIconSide;
         private static bool iconWarningLogged;
         private static float iconRetryTime;
-        private static string lastWeight = "";
-        private static string lastSlots = "";
         private static Vector2 legacyDefaultPosition;
         private static bool useDefaultPosition;
         private static readonly Vector3[] corners = new Vector3[4];
@@ -360,7 +358,6 @@ internal class CustomBars
                 PositionIcon();
                 iconWarningLogged = false;
                 iconRetryTime = 0f;
-                lastWeight = lastSlots = "";
             }
             catch (Exception e)
             {
@@ -402,7 +399,7 @@ internal class CustomBars
 
         public static void PositionDefault(Hud hud, bool editingEnabled)
         {
-            if (root == null || !useDefaultPosition || !(root.parent is RectTransform parent))
+            if (!capacityVisible || root == null || !useDefaultPosition || !(root.parent is RectTransform parent))
                 return;
 
             Canvas.ForceUpdateCanvases();
@@ -476,7 +473,7 @@ internal class CustomBars
 
         public static void Update(Player player)
         {
-            if (root == null)
+            if (!capacityVisible || root == null)
                 return;
             PositionIcon();
             if (weightIcon != null && weightIcon.sprite == null && Time.unscaledTime >= iconRetryTime)
@@ -517,10 +514,9 @@ internal class CustomBars
                 weightText.fontSizeMax = slotsText.fontSizeMax = fontSize;
                 weightText.fontSizeMin = slotsText.fontSizeMin = Mathf.Min(6f, fontSize);
             }
-            string weightLabel = $"{weight:0}/{maxWeight:0}";
-            string slotLabel = $"{used}/{capacity}";
-            if (lastWeight != weightLabel) weightText.text = lastWeight = weightLabel;
-            if (lastSlots != slotLabel) slotsText.text = lastSlots = slotLabel;
+            BarHelper.SetValueText(weightText, (int)Math.Round(weight, MidpointRounding.AwayFromZero),
+                (int)Math.Round(maxWeight, MidpointRounding.AwayFromZero));
+            BarHelper.SetValueText(slotsText, used, capacity);
         }
 
         private static void PositionIcon()
@@ -920,12 +916,13 @@ internal class CustomBars
         {
             try
             {
-                if (foodPanel != null)
+                if (foodVisible && foodPanel != null)
                 {
                     List<Player.Food> foods = player.GetFoods();
                     float baseHP = player.GetBaseFoodHP() / 25f * 32f;
-                    foodBaseBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, baseHP);
-                    float barLength = baseHP;
+                    if (foodBaseBar.rect.width != baseHP)
+                        foodBaseBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, baseHP);
+                    float fontSize = customFoodBarTextSize.Value;
 
                     for (int i = 0; i < Hud.instance.m_foodBars.Length; i++)
                     {
@@ -933,11 +930,13 @@ internal class CustomBars
                         Image foodIcon = foodIcons[i];
                         TMP_Text foodTime = foodTimes[i];
 
-                        if (i < foods.Count)
+                        bool hasFood = i < foods.Count;
+                        if (foodBar.gameObject.activeSelf != hasFood) foodBar.gameObject.SetActive(hasFood);
+                        if (foodIcon.gameObject.activeSelf != hasFood) foodIcon.gameObject.SetActive(hasFood);
+                        if (foodTime.gameObject.activeSelf != hasFood) foodTime.gameObject.SetActive(hasFood);
+                        if (hasFood)
                         {
-                            foodBar.gameObject.SetActive(true);
                             Player.Food food = foods[i];
-                            foodIcon.gameObject.SetActive(true);
                             foodIcon.sprite = food.m_item.GetIcon();
 
                             if (food.CanEatAgain())
@@ -949,8 +948,7 @@ internal class CustomBars
                                 foodIcon.color = Color.white;
                             }
 
-                            foodTime.gameObject.SetActive(true);
-                            foodTime.fontSize = customFoodBarTextSize.Value;
+                            foodTime.fontSize = fontSize;
 
                             if (food.m_time >= 60f)
                             {
@@ -971,16 +969,11 @@ internal class CustomBars
                                 foodTime.color = new Color(1f, 1f, 1f, 0.4f + Mathf.Sin(Time.time * 10f) * 0.6f);
                             }
                         }
-                        else
-                        {
-                            foodBar.gameObject.SetActive(false);
-                            foodIcon.gameObject.SetActive(false);
-                            foodTime.gameObject.SetActive(false);
-                        }
                     }
 
                     float size = Mathf.Ceil(player.GetMaxHealth() / 25f * 32f);
-                    foodBarRoot.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, size);
+                    if (foodBarRoot.rect.width != size)
+                        foodBarRoot.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, size);
                 }
             }
             catch (Exception e)

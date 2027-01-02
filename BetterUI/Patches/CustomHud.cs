@@ -15,6 +15,7 @@ internal static class CustomHud
     private static Transform invRoot;
     private static Transform baseRoot;
     private static GameObject grid;
+    private static readonly Dictionary<string, RectTransform> templateRects = new();
     private static readonly Vector3[] hintCorners = new Vector3[4];
     private static bool hintBoundsWarning;
     public static readonly string templateSuffix = "_template";
@@ -56,7 +57,10 @@ internal static class CustomHud
         {
             hudRoot = hud.transform.Find("hudroot");
             invRoot = InventoryGui.instance.transform.Find("root"); // Issue, this element is hidden when inventory is closed
-            baseRoot = MessageHud.instance.transform; // This layer will be projected over other UI elements
+            Transform newBaseRoot = MessageHud.instance.transform; // This layer will be projected over other UI elements
+            if (baseRoot != newBaseRoot)
+                templateRects.Clear();
+            baseRoot = newBaseRoot;
             CreateGrid();
 
             roots[Groups.HudRoot] = hudRoot;
@@ -302,8 +306,11 @@ internal static class CustomHud
 
     public static RectTransform LocateTemplateRect(string name)
     {
-        Transform template = baseRoot != null ? baseRoot.Find($"{name}{templateSuffix}") : null;
-        return template != null ? template.GetComponent<RectTransform>() : null;
+        if (templateRects.TryGetValue(name, out RectTransform existing) && existing != null)
+            return existing;
+        RectTransform template = baseRoot != null ? baseRoot.Find($"{name}{templateSuffix}") as RectTransform : null;
+        if (template != null) templateRects[name] = template;
+        return template;
     }
 
     public static void PositionTemplates()
@@ -361,6 +368,8 @@ internal static class CustomHud
 
     private static void AddTemplateToHud(HudElement element, RectTransform rt)
     {
+        if (LocateTemplateRect(element.Name) != null)
+            return;
         // Should we add these to their own elements? Based on their group?
         // roots.TryGetValue(Groups.HudRoot, out Transform templateRoot); // Everything on hudRoot
         // roots.TryGetValue(element.group, out Transform templateRoot);
@@ -378,6 +387,7 @@ internal static class CustomHud
         go.gameObject.SetActive(false); // Have it hidden when added
 
         RectTransform templateRT = go.GetComponent<RectTransform>();
+        templateRects[element.Name] = templateRT;
         templateRT.pivot = rt.pivot;
         templateRT.anchorMin = rt.anchorMin;
         templateRT.anchorMax = rt.anchorMax;

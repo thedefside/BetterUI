@@ -1,8 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
@@ -14,7 +10,11 @@ namespace BetterUI.GameClasses
   {
     private static TMP_Text? coordinates;
     private static Vector2Int? heightPosition;
+    private static (Vector3Int Player, Vector2Int Cursor, int? Height)? shownCoordinates;
+    private static WorldGenerator? heightWorld;
     private static float cursorHeight;
+    private static float nextCoordinateSample;
+    private static float coordinateWidth;
     private static float originalPinSizeLarge;
     private static float originalPinSizeSmall;
     private static float pinScale;
@@ -42,7 +42,9 @@ namespace BetterUI.GameClasses
       if (pinScale != Main.mapPinScaleSize.Value) ApplyPinScale(__instance);
       if (!Main.showMapCoordinates.Value || !Minimap.IsOpen() || Player.m_localPlayer == null)
       {
-        if (coordinates != null) coordinates.gameObject.SetActive(false);
+        if (coordinates != null && coordinates.gameObject.activeSelf)
+          coordinates.gameObject.SetActive(false);
+        nextCoordinateSample = 0f;
         return;
       }
 
@@ -64,6 +66,25 @@ namespace BetterUI.GameClasses
         coordinates.fontSizeMax = 18f;
         coordinates.enableWordWrapping = false;
         coordinates.raycastTarget = false;
+        shownCoordinates = null;
+        coordinateWidth = 600f;
+      }
+
+      if (!coordinates.gameObject.activeSelf)
+        coordinates.gameObject.SetActive(true);
+
+      float now = Time.unscaledTime;
+      if (now < nextCoordinateSample)
+        return;
+      // The overlay shows whole coordinates. Sample at 20 Hz instead of
+      // running a terrain query on each frame of a map drag.
+      nextCoordinateSample = now + 0.05f;
+
+      float width = Mathf.Min(600f, Mathf.Max(1f, __instance.m_mapImageLarge.rectTransform.rect.width - 24f));
+      if (width != coordinateWidth)
+      {
+        coordinates.rectTransform.sizeDelta = new Vector2(width, 60f);
+        coordinateWidth = width;
       }
 
       Vector3 screenPoint = ZInput.IsMouseActive() || ZInput.IsTouchPressedDown()
@@ -71,22 +92,30 @@ namespace BetterUI.GameClasses
         : new Vector3(Screen.width / 2f, Screen.height / 2f);
       Vector3 cursor = __instance.ScreenToWorldPoint(screenPoint);
       Vector3 player = Player.m_localPlayer.transform.position;
-      Vector2Int position = new Vector2Int(Mathf.RoundToInt(cursor.x), Mathf.RoundToInt(cursor.z));
-      string height = "?";
-      if (WorldGenerator.instance != null)
+      Vector2Int position = new Vector2Int(RoundCoordinate(cursor.x), RoundCoordinate(cursor.z));
+      WorldGenerator world = WorldGenerator.instance;
+      if (!ReferenceEquals(heightWorld, world))
       {
-        if (heightPosition != position)
-        {
-          cursorHeight = WorldGenerator.instance.GetHeight(cursor.x, cursor.z);
-          heightPosition = position;
-        }
-        height = cursorHeight.ToString("0");
+        heightPosition = null;
+        heightWorld = world;
       }
-      coordinates.rectTransform.sizeDelta = new Vector2(
-        Mathf.Min(600f, Mathf.Max(1f, __instance.m_mapImageLarge.rectTransform.rect.width - 24f)), 60f);
-      coordinates.text = $"Player: x: {player.x:0}, z: {player.z:0}, y: {player.y:0}\nCursor: x: {cursor.x:0}, z: {cursor.z:0}, y: {height}";
-      coordinates.gameObject.SetActive(true);
+      if (world != null && heightPosition != position)
+      {
+        cursorHeight = world.GetHeight(cursor.x, cursor.z);
+        heightPosition = position;
+      }
+      var playerPosition = new Vector3Int(RoundCoordinate(player.x), RoundCoordinate(player.y), RoundCoordinate(player.z));
+      int? height = world != null ? RoundCoordinate(cursorHeight) : null;
+      var display = (playerPosition, position, height);
+      if (shownCoordinates == null || !shownCoordinates.Value.Equals(display))
+      {
+        string heightText = height?.ToString() ?? "?";
+        coordinates.text = $"Player: x: {playerPosition.x}, z: {playerPosition.z}, y: {playerPosition.y}\nCursor: x: {position.x}, z: {position.y}, y: {heightText}";
+        shownCoordinates = display;
+      }
     }
+
+    private static int RoundCoordinate(float value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(Minimap), "OnDestroy")]
@@ -94,7 +123,10 @@ namespace BetterUI.GameClasses
     {
       if (coordinates != null) UnityEngine.Object.Destroy(coordinates.gameObject);
       coordinates = null;
+      shownCoordinates = null;
+      nextCoordinateSample = 0f;
       heightPosition = null;
+      heightWorld = null;
     }
   }
 }

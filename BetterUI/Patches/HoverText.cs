@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using System.Text;
 using static BetterUI.Main;
 
 namespace BetterUI.Patches;
@@ -15,6 +16,8 @@ static class HoverText
     private static readonly string overCookColor = "red";
 
     private static readonly string smelterRoof = "<color=#ffff00ff>$piece_smelter_reqroof</color>";
+    private static readonly StringBuilder cookingItems = new StringBuilder(256);
+    private static int[] cookingSlotKeys = System.Array.Empty<int>();
 
     public static bool PatchFermenter(Fermenter fermenter, ref string hoverText)
     {
@@ -92,32 +95,44 @@ static class HoverText
 
     public static bool PatchCookingStation(CookingStation cookingStation, ref string hoverText)
     {
-        if (cookingStation.m_nview.IsOwner())
+        ZDO state = cookingStation.m_nview.GetZDO();
+        if (state != null && cookingStation.m_nview.IsOwner())
         {
-            string cookingItems = "";
+            cookingItems.Clear();
             int items = 0;
+            bool showPercent = Main.timeLeftHoverTextCookingStation.Value == Main.TimeLeftStyle.PercentageDone;
 
-            for (int i = 0; i < cookingStation.m_slots.Length; i++)
+            int slotCount = cookingStation.m_slots.Length;
+            if (cookingSlotKeys.Length < slotCount)
             {
-                cookingStation.GetSlot(i, out string text, out float num, out CookingStation.Status status, out bool cheated);
-                if (text != "" && text != cookingStation.m_overCookedItem.name)
-                {
-                    CookingStation.ItemConversion itemConversion = cookingStation.GetItemConversion(text);
-                    if (text != null)
-                    {
-                        items++;
-                        if (num > itemConversion.m_cookTime) // Item overCooking
-                        {
-                            string time = Main.timeLeftHoverTextCookingStation.Value == Main.TimeLeftStyle.PercentageDone ? $"{num / (itemConversion.m_cookTime * 2f):P0}" : Helpers.TimeString(itemConversion.m_cookTime * 2f - num);
-                            cookingItems += $"\n{cookingStation.m_overCookedItem.GetHoverName()}: <color={overCookColor}>{time}</color>";
-                        }
-                        else
-                        {
-                            string time = Main.timeLeftHoverTextCookingStation.Value == Main.TimeLeftStyle.PercentageDone ? $"{num / itemConversion.m_cookTime:P0}" : Helpers.TimeString(itemConversion.m_cookTime - num);
-                            cookingItems += $"\n{itemConversion.m_to.GetHoverName()}: {time}";
-                        }
-                    }
-                }
+                int previous = cookingSlotKeys.Length;
+                System.Array.Resize(ref cookingSlotKeys, slotCount);
+                for (int i = previous; i < slotCount; i++)
+                    cookingSlotKeys[i] = ("slot" + i).GetStableHashCode();
+            }
+
+            for (int i = 0; i < slotCount; i++)
+            {
+                int slot = cookingSlotKeys[i];
+                string item = state.GetString(slot);
+                if (string.IsNullOrEmpty(item) || item == cookingStation.m_overCookedItem.name)
+                    continue;
+
+                CookingStation.ItemConversion conversion = cookingStation.GetItemConversion(item);
+                if (conversion == null)
+                    continue;
+
+                items++;
+                float elapsed = state.GetFloat(slot);
+                bool overCooking = elapsed > conversion.m_cookTime;
+                float duration = overCooking ? conversion.m_cookTime * 2f : conversion.m_cookTime;
+                string time = showPercent ? $"{elapsed / duration:P0}" : Helpers.TimeString(duration - elapsed);
+                cookingItems.Append('\n');
+                if (overCooking)
+                    cookingItems.Append(cookingStation.m_overCookedItem.GetHoverName()).Append(": <color=")
+                        .Append(overCookColor).Append('>').Append(time).Append("</color>");
+                else
+                    cookingItems.Append(conversion.m_to.GetHoverName()).Append(": ").Append(time);
             }
 
             if (items > 0)

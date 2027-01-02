@@ -10,6 +10,16 @@ using UnityEngine;
 
 namespace BetterUI.Patches;
 
+internal static class LocalizationRevision
+{
+    static LocalizationRevision()
+    {
+        Localization.OnLanguageChange += () => Value++;
+    }
+
+    public static int Value { get; private set; }
+}
+
 public static class ObjectSerialize
 {
     public static byte[] Serialize(this object obj)
@@ -89,16 +99,27 @@ class Helpers
 
     public static string TimeString(double val1, double val2)
     {
-        TimeSpan t = TimeSpan.FromSeconds(val1 - val2);
-        return t.Hours > 0 ? $"{t.Hours:D2}h {t.Minutes:D2}m {t.Seconds:D2}s"
-            : t.Minutes > 0 ? $"{t.Minutes:D2}m {t.Seconds:D2}s" : $"{t.Seconds:D2}s";
+        return TimeString(val1 - val2);
     }
+
+    // Hover timers usually repeat the same whole seconds across many frames.
+    private static readonly string?[] recentTimers = new string?[64];
+    private static readonly long[] recentTimerSeconds = new long[recentTimers.Length];
 
     public static string TimeString(double seconds)
     {
         TimeSpan t = TimeSpan.FromSeconds(seconds);
-        return t.Hours > 0 ? $"{t.Hours:D2}h {t.Minutes:D2}m {t.Seconds:D2}s"
+        long wholeSeconds = t.Ticks / TimeSpan.TicksPerSecond;
+        int index = (int)(wholeSeconds & (recentTimers.Length - 1));
+        string? cached = recentTimers[index];
+        if (cached != null && recentTimerSeconds[index] == wholeSeconds)
+            return cached;
+
+        string text = t.Hours > 0 ? $"{t.Hours:D2}h {t.Minutes:D2}m {t.Seconds:D2}s"
             : t.Minutes > 0 ? $"{t.Minutes:D2}m {t.Seconds:D2}s" : $"{t.Seconds:D2}s";
+        recentTimerSeconds[index] = wholeSeconds;
+        recentTimers[index] = text;
+        return text;
     }
 
     public static void DebugLine(string str = "", bool pref = true, bool warn = false)
