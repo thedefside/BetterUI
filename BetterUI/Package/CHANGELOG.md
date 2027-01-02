@@ -1,4 +1,9 @@
 # Changelog
+#### 2.8.2
+- Reduce repeated HUD and minimap update work by refreshing values only when needed, throttling map and compass scans, and skipping hidden bar work. (jps60)
+- Reuse skills rows and cache chest hover text with inventory and language invalidation while preserving permission checks. (jps60)
+- Defer tooltip and HUD-editor work until needed, reduce repeated tooltip queries, and create follower rows on demand while narrowing barrier scans. (jps60)
+
 #### 2.8.1
 - Player HUD: the follower panel now keeps its top edge in place and grows only downward. The number of tiles shown depends on the screen space below the panel, and the health area on the left no longer limits it.
 
